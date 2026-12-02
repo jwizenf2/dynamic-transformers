@@ -96,3 +96,47 @@ All five predictions replicate on GSM8K on all three seeds; no collapse from 4 t
 +.009). The GSM8K-train stages of the same job failed before any GPU work (a query containing
 U+2028, split by `str.splitlines()` when loading the tasks); fixed (readers split on "\n" only;
 the test-set order is unchanged) and requeued alone as job e84e11bd (`--plan router-scale-train`).
+
+## Results, Analyses 1 and 2 (job e84e11bd, finished 2026-11-29; `results/router_scale/report.json`)
+
+All 5,510 GSM8K-train problems labelled with hidden states; 8,041 problems in total (NESTful 1,200,
+GSM8K 6,310, MathQA 531; "4 helps" 17.7%).
+
+Analysis 1, AUC for "4 helps" (mean over 5 seeds, sd <= .004 from 2,000 on), training size
+250 / 500 / 1,000 / 2,000 / 4,000 / full (~6,430):
+
+| Model | 250 | 500 | 1,000 | 2,000 | 4,000 | full |
+|---|---|---|---|---|---|---|
+| PCA32-logistic | .638 | .657 | .673 | .687 | .694 | .698 |
+| PCA64-logistic | .617 | .644 | .662 | .684 | .693 | .699 |
+| MLP | .616 | .644 | .663 | .685 | .699 | .706 |
+
+Best (MLP) .706: below .72, the extrapolation did not hold. The curve flattens: +.022 from 1,000
+to 2,000, +.014 to 4,000, +.007 to ~6,430. Out-of-fold AUC by benchmark: GSM8K .718, NESTful .652,
+MathQA .635. Rescue AUC (4 right among 2-loop failures) .566: the router mostly predicts which
+requests fail at 2 loops, not which ones 4 loops rescue.
+
+Analysis 2, held out (MLP trained on GSM8K train + MathQA, 6,041 problems, out-of-fold AUC .712;
+threshold at 0.85x fixed-4 cost on training, 64.8% escalated):
+
+| Test set | AUC | rescue AUC | policy accuracy (cost) | gain vs 1–4 hull (90% CI) | vs 2–4 chord (90% CI) |
+|---|---|---|---|---|---|
+| GSM8K test (primary) | .693 | .474 | .748 (0.87x) | −.003 (−.015 to +.009) | +.024 (+.015 to +.033) |
+| GSM8K, quantile threshold | | | .739 (0.85x) | −.009 (−.024 to +.004) | +.022 (+.012 to +.032) |
+| NESTful [0, 1200) | .624 | .540 | .518 (0.90x) | +.001 (−.008 to +.009) | +.007 (−.000 to +.014) |
+| NESTful, quantile threshold | | | .516 (0.85x) | +.008 (−.004 to +.020) | +.017 (+.008 to +.025) |
+| Oracle 2-vs-4 (GSM8K / NESTful) | | | .799 (0.61x) / .576 (0.59x) | +.137 / +.141 | +.160 / +.146 |
+
+Fixed depths, GSM8K: 1–4 loops .295 / .605 / .738 / .764 at 0.26 / 0.50 / 0.75 / 1.0x; NESTful .186
+/ .407 / .488 / .537.
+
+Primary: NOT CONFIRMED (GSM8K gain over the 1–4 hull −.003, CI −.015 to +.009); NESTful NOT
+CONFIRMED. Secondary: the router does beat the random 2/4-loop mix (GSM8K +.024, CI excludes 0;
+NESTful +.017 with the quantile threshold), but not fixed 3 loops, which sits above that chord at
+the same cost. The threshold transferred well within GSM8K (0.87x realised vs 0.85x target).
+
+Reading: with 6,000 training problems the hidden-state router is the first to beat a fixed 2/4
+mix on held-out problems, by about 2 points, but running every request at 3 loops is as good, so
+per-request routing still adds nothing over choosing one intermediate depth. The learning curve
+flattens near .70, short of the ~.75 needed, and the router detects 2-loop failure rather than
+rescuability (rescue AUC .47–.57), consistent with the late-switch and window analyses.

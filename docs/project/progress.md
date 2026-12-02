@@ -1273,3 +1273,7 @@ No existing user file was removed and no full-scale training was launched.
   replicates on three seeds; results in `router_scale_2026-11-22.md`). The GSM8K-train stages
   failed on a U+2028 in one query (splitlines); fixed in commit 8c964b7 and requeued as job
   e84e11bd (`run_stages.py --plan router-scale-train`).
+- 2026-12-02 router scale-up results (job e84e11bd; `router_scale_2026-11-22.md`): hidden-state
+  MLP on 8,041 problems AUC .706 (< .72; curve flattens, +.007 from 4,000 to full). Held out on
+  GSM8K test: −.003 vs the 1–4 hull (NOT CONFIRMED), +.024 vs the 2/4 chord (CI excludes 0);
+  NESTful similar. The router beats a 2/4 mix but not fixed 3 loops; rescue AUC .47–.57.
