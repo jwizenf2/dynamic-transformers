@@ -168,7 +168,9 @@ def main() -> None:
     if args.smoke:  # same tasks as the stored labelled runs: query and gold chain length
         smoke = {}
         for f in args.smoke:
-            smoke.update({r["id"]: r for r in map(json.loads, Path(f).read_text().splitlines())})
+            smoke.update(
+                {r["id"]: r for r in map(json.loads, filter(None, Path(f).read_text().split("\n")))}
+            )
         for e in examples:
             r = smoke.get(e.id)
             assert r and (r["query"], r["gold_calls"]) == (e.query, len(e.calls)), e.id
@@ -177,7 +179,7 @@ def main() -> None:
     path = out / "examples.jsonl"
     done, good = set(), []
     if path.exists():
-        for line in path.read_text().splitlines():
+        for line in path.read_text().split("\n"):
             try:
                 done.add(json.loads(line)["id"])
             except json.JSONDecodeError:

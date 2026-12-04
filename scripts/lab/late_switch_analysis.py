@@ -28,15 +28,22 @@ def load_set(model: str, name: str, base_model: str) -> list[dict]:
     ls_tags, smoke_tags, probe_tags = SETS[name]
     d4, probes = {}, {}
     for t in smoke_tags:
-        for r in map(json.loads, open(f"results/router_smoke/{base_model}{t}/examples.jsonl")):
+        f = Path(f"results/router_smoke/{base_model}{t}/examples.jsonl")
+        if not f.exists() and t != smoke_tags[0]:  # seeds keep NESTful [0, 720) in one folder
+            continue
+        for r in map(json.loads, open(f)):
             d4[r["id"]] = (r["runs"]["d4_greedy"], r["query"])
     for t in probe_tags:
-        for r in map(json.loads, open(f"results/router_probe2/{base_model}{t}/examples.jsonl")):
+        f = Path(f"results/router_probe2/{base_model}{t}/examples.jsonl")
+        if not f.exists() and t != probe_tags[0]:
+            continue
+        for r in map(json.loads, open(f)):
             r["loop12_disagree"] = sum(x[0][3] != x[1][3] for x in r["probe"])
             probes[r["id"]] = r
     rows = []
     for t in ls_tags:
         for r in map(json.loads, open(f"results/late_switch/{model}_{t}/examples.jsonl")):
+            assert r["id"] in d4 and r["id"] in probes, f"{r['id']}: no 4-loop run or probe"
             run4, query = d4[r["id"]]
             fork = fork_step(r, run4)
             rows.append(
@@ -158,6 +165,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model", default="ouro-chain-depth-v3", help="late_switch folder prefix")
     ap.add_argument("--base-model", default="ouro-chain-depth-v3", help="router_smoke prefix")
+    ap.add_argument(
+        "--frozen", nargs=2, metavar=("POINT", "MODEL"), help="skip the MathQA selection (seeds)"
+    )
+    ap.add_argument("--out", default="results/late_switch/analysis.json")
     args = ap.parse_args()
     report = {}
     for name in SETS:
@@ -168,11 +179,14 @@ def main() -> None:
             continue
         report[name] = analyse(rows)
         report[name]["_rows"] = rows
-    dev = report["mathqa"]
-    choice = max(
-        ((p, m) for p in POINTS for m in ("logistic", "mlp")),
-        key=lambda pm: dev[pm[0]][pm[1]]["gain_vs_mix"],
-    )
+    if args.frozen:
+        choice = tuple(args.frozen)
+    else:
+        dev = report["mathqa"]
+        choice = max(
+            ((p, m) for p in POINTS for m in ("logistic", "mlp")),
+            key=lambda pm: dev[pm[0]][pm[1]]["gain_vs_mix"],
+        )
     report["selection"] = {"point": choice[0], "model": choice[1]}
     for name in ("nestful", "gsm8k"):
         if "missing" in report[name]:
@@ -192,10 +206,10 @@ def main() -> None:
             for p in POINTS:
                 for m in ("logistic", "mlp"):
                     report[name][p][m].pop("scores", None)
-    out = Path("results/late_switch")
-    out.mkdir(parents=True, exist_ok=True)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(report, indent=1, default=float)
-    (out / "analysis.json").write_text(text)
+    out.write_text(text)
     print(text)
 
 

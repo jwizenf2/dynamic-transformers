@@ -118,41 +118,51 @@ def depth6_stage(name: str) -> dict:
     }
 
 
-def late_switch_stage(tasks: str, n: int, tag: str, smoke: list[str]) -> dict:
+def late_switch_stage(tasks: str, n: int, tag: str, smoke: list[str], adapters: str = V3) -> dict:
     return {
-        "cmd": [PY, "scripts/lab/late_switch.py", "--adapters", V3, "--tasks", tasks]
+        "cmd": [PY, "scripts/lab/late_switch.py", "--adapters", adapters, "--tasks", tasks]
         + ["--n", str(n), "--tag", tag, "--points", "64", "128", "--smoke", *smoke],
         "needs": ([] if tasks == "nestful" else [tasks]) + smoke,
     }
 
 
-def hidden_probe_stage(tasks: str, start: int, n: int, smoke: str, tag: str = "nestful") -> dict:
+def hidden_probe_stage(
+    tasks: str,
+    start: int,
+    n: int,
+    smoke: str,
+    tag: str = "nestful",
+    adapters: str = V3,
+    model: list[str] | None = None,
+) -> dict:
     """``router_probe2 --hidden`` for an already-labelled slice (rows matched to ``smoke``)."""
     return {
-        "cmd": [PY, "scripts/lab/router_probe2.py", "--adapters", V3, "--tasks", tasks]
+        "cmd": [PY, "scripts/lab/router_probe2.py", *(model or []), "--adapters", adapters]
+        + ["--tasks", tasks]
         + ["--start", str(start), "--n", str(n), "--hidden", "--smoke", smoke]
         + ["--tag", f"{tag}_hid"],
         "needs": [smoke] + ([] if tasks == "nestful" else [tasks]),
     }
 
 
-def gsm8k_seed_stages(name: str) -> list[dict]:
-    """GSM8K test (800) for a kept training seed: 2, 4, 6 loops, the probe, the full plan."""
+def gsm8k_seed_stages(name: str, model: list[str] | None = None) -> list[dict]:
+    """GSM8K test (800) for a kept training seed or model: 2, 4, 6 loops, the probe, the plan."""
+    m = model or []
     a = f"{KEEP}/{name}/adapters.safetensors"
     smoke = f"results/router_smoke/{name}_gsm8k/examples.jsonl"
     return [
         {
-            "cmd": [PY, "scripts/lab/router_smoke.py", "--adapters", a, "--tasks", GSM8K]
+            "cmd": [PY, "scripts/lab/router_smoke.py", *m, "--adapters", a, "--tasks", GSM8K]
             + ["--n", "800", "--depths", "2", "4", "6", "--modes", "greedy", "--tag", "gsm8k"],
             "needs": [a, GSM8K],
         },
         {
-            "cmd": [PY, "scripts/lab/router_probe2.py", "--adapters", a, "--tasks", GSM8K]
+            "cmd": [PY, "scripts/lab/router_probe2.py", *m, "--adapters", a, "--tasks", GSM8K]
             + ["--n", "800", "--tag", "gsm8k", "--smoke", smoke],
             "needs": [smoke],
         },
         {
-            "cmd": [PY, "scripts/lab/router_smoke.py", "--adapters", a, "--tasks", GSM8K_PLAN]
+            "cmd": [PY, "scripts/lab/router_smoke.py", *m, "--adapters", a, "--tasks", GSM8K_PLAN]
             + ["--n", "800", "--depths", "2", "4", "--modes", "greedy", "--tag", "gsm8k_plan_full"],
             "needs": [a, GSM8K_PLAN],
         },
@@ -174,6 +184,50 @@ def gsm8k_train_stages(start: int) -> list[dict]:
         },
         hidden_probe_stage(GSM8K_TRAIN, start, n, smoke, tag),
     ]
+
+
+def seed_robustness_stages() -> list[dict]:
+    """docs/research/seed_robustness_2026-12-04.md, in order: hidden-state probes on labelled
+    problems (seeds 1, 2, Ouro-1.4B), Ouro-1.4B on GSM8K, depth 8 for seeds 1 and 2 on NESTful
+    [0, 720), late switch for seeds 1 and 2 (longest last)."""
+    rep, rs = f"{KEEP}/replication/router_smoke", f"{KEEP}/router_scale/router_smoke"
+    o14 = "ouro14-chain-depth-v3"
+    o14_gsm = f"results/router_smoke/{o14}_gsm8k/examples.jsonl"
+    stages = []
+    for name in ("chain-depth-v3-s1", "chain-depth-v3-s2"):
+        a = f"{KEEP}/{name}/adapters.safetensors"
+        stages += [
+            hidden_probe_stage(
+                "nestful", 0, 720, f"{rep}/{name}_nestful/examples.jsonl", "nestful", a
+            ),
+            hidden_probe_stage(GSM8K, 0, 800, f"{rs}/{name}_gsm8k/examples.jsonl", "gsm8k", a),
+        ]
+    a14 = f"{KEEP}/{o14}/adapters.safetensors"
+    stages += [
+        hidden_probe_stage(
+            "nestful", 0, 720, f"{rep}/{o14}_nestful/examples.jsonl", "nestful", a14, O14
+        ),
+        *gsm8k_seed_stages(o14, O14),
+        hidden_probe_stage(GSM8K, 0, 800, o14_gsm, "gsm8k", a14, O14),
+    ]
+    for name in ("chain-depth-v3-s1", "chain-depth-v3-s2"):
+        a = f"{KEEP}/{name}/adapters.safetensors"
+        stages.append(
+            {
+                "cmd": [PY, "scripts/lab/router_smoke.py", "--adapters", a, "--tasks", "nestful"]
+                + ["--n", "720", "--depths", "8", "--modes", "greedy", "--tag", "nestful_d8"],
+                "needs": [a],
+            }
+        )
+    for name in ("chain-depth-v3-s1", "chain-depth-v3-s2"):
+        a = f"{KEEP}/{name}/adapters.safetensors"
+        stages += [
+            late_switch_stage(
+                "nestful", 720, "nestful", [f"{rep}/{name}_nestful/examples.jsonl"], a
+            ),
+            late_switch_stage(GSM8K, 800, "gsm8k", [f"{rs}/{name}_gsm8k/examples.jsonl"], a),
+        ]
+    return stages
 
 
 PLANS = {
@@ -315,6 +369,16 @@ PLANS = {
     "router-scale-train": [
         {"cmd": [PY, "scripts/lab/make_gsm8k.py", "--split", "train"], "skip_if": GSM8K_TRAIN},
         *[st for s in range(0, GSM8K_TRAIN_N, GSM8K_CHUNK) for st in gsm8k_train_stages(s)],
+    ],
+    "seed-robustness": [
+        {"cmd": [PY, "scripts/lab/make_gsm8k.py"], "skip_if": GSM8K},
+        {
+            "cmd": [PY, "scripts/lab/make_nestful_plans.py", "--tasks", GSM8K, "--n", "800"]
+            + ["--out", "results/gsm8k_plans"],
+            "needs": [GSM8K],
+            "skip_if": GSM8K_PLAN,
+        },
+        *seed_robustness_stages(),
     ],
     # docs/research/huginn_2026-11-14.md: Huginn-0125 LoRA tool fine-tune with randomised depth on
     # chain v3's stage-2 mix, then NESTful [0, 480) at 4, 8, 32, 64 steps and the full plan at
