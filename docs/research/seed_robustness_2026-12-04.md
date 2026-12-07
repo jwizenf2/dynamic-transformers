@@ -59,3 +59,52 @@ folders (re-run on seed 0 reproduces `results/late_switch/analysis.json` exactly
 results/late_switch/analysis_<seed>.json` (sets without data are skipped); a small `router_seed_hidden.py` (reusing `router_scale.py`'s loading and models)
 for R1; `replication_metrics.py` for R2; a paired bootstrap of d8 − d4 for R4. Written before the
 results and committed separately.
+
+## Results (job 172aee44, finished 2026-12-06, 52.8 h; `results/seed_robustness/r1_r4.json`,
+## `results/replication/gsm8k_ouro14.json`, `results/late_switch/analysis_chain-depth-v3-s{1,2}.json`)
+
+R1, hidden-state router on the same 1,520 problems (MLP, mean of 5 seeds x 5 folds):
+
+| Model | "4 helps" rate | AUC MLP | rescue AUC | vs seed 0 (AUC / rescue) | Verdict |
+|---|---|---|---|---|---|
+| Seed 0 | .179 | .680 | .608 | — | reference |
+| Seed 1 | .197 | .662 | .557 | −.018 / −.051 | SUPPORTED |
+| Seed 2 | .181 | .686 | .616 | +.006 / +.008 | SUPPORTED |
+| Ouro-1.4B | .203 | .630 | .626 | −.050 / +.018 | SUPPORTED (at the edge) |
+
+Replicates (3 of 3). The early hidden-state router ranks "4 helps" at AUC .63–.69 and rescuable
+failures at .56–.63 across seeds and model size.
+
+R2, Ouro-1.4B on GSM8K (800): accuracy at 2/4/6 loops .428/.628/.515; full plan at 2/4 .858/.924.
+P1 SUPPORTED (.87), P2 SUPPORTED (+.125, CI +.041 to +.210), P3 SUPPORTED (+.134, CI +.100 to
++.168), P5 SUPPORTED (rescue AUC .64); P4 NOT SUPPORTED (.54 of 4-loop fixes right at 6) and P7 NOT
+SUPPORTED (6 minus 4 loops −.113, CI −.136 to −.088): the smaller model already degrades at 6
+loops, where the 2.6B models are flat, so the stability of the need for depth holds only within
+the depths a model can use. With NESTful, Ouro-1.4B supports P1, P2 and P6 on both benchmarks
+and P3 and P5 on GSM8K (they missed narrowly on NESTful).
+
+R3, late switch (frozen T = 64, MLP):
+
+| Seed, set | recovery at 64 / 128 | validation | router gain vs 2/4 mix (90% CI) | oracle | R3 |
+|---|---|---|---|---|---|
+| Seed 0 NESTful (ref.) | .52 / .42 | .987 / .990 | −.031 (−.046 to −.007) | +.07–.11 | — |
+| Seed 1 NESTful | .45 / .44 | .980 / .985 | −.042 (−.059 to −.017) | +.083 | ✓ |
+| Seed 1 GSM8K | .57 / .37 | .990 / .996 | −.012 (−.032 to +.006) | +.112 | ✓ |
+| Seed 2 NESTful | .55 / .45 | .982 / .989 | −.018 (−.032 to +.006) | +.094 | ✓ |
+| Seed 2 GSM8K | .57 / .42 | .988 / .992 | −.035 (−.049 to −.005) | +.105 | ✓ |
+
+Replicates on both sets for both seeds: 45–57% of the requests 4 loops fix are still recovered by
+switching at 64 trace steps, fewer at 128, and the late router never beats the mix (MLP AUC for
+"the switch rescues" .60–.73).
+
+R4, NESTful [0, 720), accuracy at 8 minus 4 loops (paired, 90% CI):
+
+| Seed | 4 loops | 8 loops | d8 − d4 | Verdict |
+|---|---|---|---|---|
+| Seed 0 (ref.) | .500 | .196 | −.304 (−.336 to −.274) | SUPPORTED |
+| Seed 1 | .522 | .103 | −.419 (−.451 to −.388) | SUPPORTED |
+| Seed 2 | .494 | .376 | −.118 (−.143 to −.093) | NOT SUPPORTED (upper bound −.093 > −.10) |
+
+Accuracy falls at 8 loops for every seed (all intervals well below 0), but the size varies
+(−.12 to −.42); seed 2 misses the pre-registered "more than 10 points" by .007. The paper states
+the drop as replicated in sign on three seeds with the magnitude seed-dependent.

@@ -1277,3 +1277,8 @@ No existing user file was removed and no full-scale training was launched.
   MLP on 8,041 problems AUC .706 (< .72; curve flattens, +.007 from 4,000 to full). Held out on
   GSM8K test: −.003 vs the 1–4 hull (NOT CONFIRMED), +.024 vs the 2/4 chord (CI excludes 0);
   NESTful similar. The router beats a 2/4 mix but not fixed 3 loops; rescue AUC .47–.57.
+- 2026-12-06 seed-robustness results (job 172aee44; `seed_robustness_2026-12-04.md`): R1 hidden-state
+  router replicates on seeds 1, 2 and Ouro-1.4B (MLP AUC .63–.69); R3 late switch replicates on both
+  seeds and sets (recovery .45–.57 at T = 64; router never beats the mix); R4 8-loop drop in all
+  seeds (−.30/−.42/−.12; seed 2 misses the −.10 rule by .007); R2 Ouro-1.4B on GSM8K supports
+  P1, P2, P3, P5 but not P4/P7 (it already degrades at 6 loops, −.113).
