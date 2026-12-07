@@ -380,6 +380,33 @@ PLANS = {
         },
         *seed_robustness_stages(),
     ],
+    # docs/research/gate_retrofit_2026-12-07.md, part A: Ouro's per-token exit gate in multi-turn
+    # dialogues (chain v3 seed 0) on the tasks of the stored fixed-depth runs
+    "gate-mt": [
+        {"cmd": [PY, "scripts/lab/make_gsm8k.py"], "skip_if": GSM8K},
+        {
+            "cmd": [PY, "scripts/lab/gate_multiturn.py", "--adapters", V3, "--tasks", "nestful"]
+            + ["--n", "720", "--tag", "nestful", "--q", "0.3", "0.5", "0.65", "0.8"]
+            + ["--validate", "20"]
+            + ["--smoke", f"{KEEP}/router_smoke_nestful/examples.jsonl"]
+            + [
+                f"{KEEP}/router_confirm2_nestful240/router_smoke/ouro-chain-depth-v3_nestful240/"
+                "examples.jsonl"
+            ],
+            "needs": [
+                f"{KEEP}/router_smoke_nestful/examples.jsonl",
+                f"{KEEP}/router_confirm2_nestful240/router_smoke/ouro-chain-depth-v3_nestful240/"
+                "examples.jsonl",
+            ],
+        },
+        {
+            "cmd": [PY, "scripts/lab/gate_multiturn.py", "--adapters", V3, "--tasks", GSM8K]
+            + ["--n", "800", "--tag", "gsm8k", "--q", "0.3", "0.5", "0.65", "0.8"]
+            + ["--validate", "20"]
+            + ["--smoke", f"{KEEP}/gsm8k/router_smoke/ouro-chain-depth-v3_gsm8k/examples.jsonl"],
+            "needs": [GSM8K],
+        },
+    ],
     # docs/research/huginn_2026-11-14.md: Huginn-0125 LoRA tool fine-tune with randomised depth on
     # chain v3's stage-2 mix, then NESTful [0, 480) at 4, 8, 32, 64 steps and the full plan at
     # 8 and 32
