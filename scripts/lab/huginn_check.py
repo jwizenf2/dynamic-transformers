@@ -12,6 +12,9 @@ Result on a 32 GB MacBook (2026-11-12, first NESTful request, 96 tokens): loads 
 output improves with depth but never solves the step (4 steps: rambling prose; 8: copies the tool
 list; 16 and 32: valid ``<tool_call>`` JSON with the wrong operation). Timing at 32 steps there is
 dominated by swap (24 GB used); measure on the lab.
+
+``--model retrofit-olmo2``: the retrofitted-recurrence OLMo-2 (``huginn_model.load_retrofit_olmo2``)
+with its dialogue template (``huginn_model.TuluChat``), e.g. ``--steps 2 4 8 16 32``.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from huginn_model import StepCache, greedy, load_huginn  # noqa: E402
+from huginn_model import CHAT, StepCache, greedy, load_model  # noqa: E402
 from ouro_nestful_multiturn import requests  # noqa: E402
 from ouro_sft_eval import SYSTEM, parse_hermes  # noqa: E402
 
@@ -33,9 +36,10 @@ def main() -> None:
     parser.add_argument("--steps", type=int, nargs="+", default=[4, 8, 16, 32])
     parser.add_argument("--max-tokens", type=int, default=96)
     parser.add_argument("--request", type=int, default=1)
+    parser.add_argument("--model", choices=sorted(CHAT), default="huginn")
     args = parser.parse_args()
     t0 = time.time()
-    model, tok = load_huginn()
+    model, tok = load_model(args.model)
     print(json.dumps({"load_s": round(time.time() - t0, 1)}), flush=True)
     examples, _ = requests(args.request + 1)
     e = examples[args.request]
@@ -43,9 +47,12 @@ def main() -> None:
         {"role": "system", "content": SYSTEM.format(tools=json.dumps(e.tools, ensure_ascii=False))},
         {"role": "user", "content": e.query},
     ]
-    prompt = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-    ids = tok.encode(prompt, add_special_tokens=False)
-    stop = {tok.convert_tokens_to_ids(t) for t in ("<|end_turn|>", "<|end_text|>")}
+    if args.model == "huginn":
+        prompt = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        ids = tok.encode(prompt, add_special_tokens=False)
+    else:
+        ids = CHAT[args.model].first_ids(tok, messages[0]["content"], e.query)
+    stop = CHAT[args.model].stop_ids(tok)
     print(
         json.dumps({"query": e.query, "gold": e.calls[:2], "prompt_tokens": len(ids)}), flush=True
     )

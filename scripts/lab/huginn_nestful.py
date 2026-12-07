@@ -20,6 +20,13 @@ positions: a dialogue that would exceed it ends there (unfinished, ``truncated_a
 Rows (``results/router_smoke/<adapters parent>_<tag>/examples.jsonl``): id, query, gold_calls and
 ``runs["d<r>_greedy"]`` with correct, value, turns, calls, errors, finished, tokens, prompt_tokens
 and the assistant turns as ``texts``. Appended per request; a restart skips done ids.
+
+Retrofitted-recurrence OLMo-2 (``--model retrofit-olmo2``, or taken from the adapters' config.json):
+the same protocol in its training template (``huginn_model.TuluChat``: ``<|endoftext|><|system|>
+\n...\n<|user|>\n...\n<|assistant|>\n``, tool results as ``<|tool|>``, an assistant turn stops at
+EOS); a token at r recurrences runs 4 + 6r + 4 blocks; the 4,096-token dialogue cap is kept (no
+rotary table here, but OLMo-2-0425's pretraining context; the retrofit trained on 1,024 tokens).
+Base-model rows go to ``results/router_smoke/retrofit-olmo2-base_<tag>``.
 """
 
 from __future__ import annotations
@@ -34,7 +41,7 @@ import torch
 from safetensors.torch import load_file
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from huginn_model import StepCache, greedy, load_huginn  # noqa: E402
+from huginn_model import BLOCK_SIZE, CHAT, StepCache, greedy, load_model  # noqa: E402
 from huginn_sft import add_lora  # noqa: E402
 from ouro_nestful_multiturn import requests  # noqa: E402
 from ouro_sft_eval import SYSTEM, parse_hermes  # noqa: E402
@@ -42,10 +49,18 @@ from ouro_sft_eval import SYSTEM, parse_hermes  # noqa: E402
 from dht.toolcall.nestful import answers_match, run_dialogue  # noqa: E402
 
 
-def load_adapted(adapters: str | None):
-    model, tok = load_huginn()
+def adapters_model(adapters: str) -> str:
+    """The model an adapter file was trained on (huginn_sft config.json; Huginn runs predate the
+    field)."""
+    cfg = json.loads((Path(adapters).parent / "config.json").read_text())
+    return cfg.get("model", "huginn")
+
+
+def load_adapted(adapters: str | None, model_name: str = "huginn"):
+    model, tok = load_model(model_name)
     if adapters:
         cfg = json.loads((Path(adapters).parent / "config.json").read_text())
+        assert cfg.get("model", "huginn") == model_name, (cfg.get("model"), model_name)
         loras = add_lora(model, cfg["rank"], cfg["alpha"])
         state = load_file(adapters)
         for k, m in loras.items():
@@ -55,44 +70,20 @@ def load_adapted(adapters: str | None):
     return model.eval(), tok
 
 
-BLOCK_SIZE = 4096  # Huginn's config.block_size: length of the precomputed rotary table
-
-
-def header(role: str) -> str:
-    return f"<|begin_header|>{role}<|end_header|>\n\n"
-
-
 def dialogue(model, tok, e, functions, r: int, args, stop_ids) -> dict:
+    fmt, block_size = CHAT[args.model], BLOCK_SIZE[args.model]
     system = SYSTEM.format(tools=json.dumps(e.tools, ensure_ascii=False))
-    first = (
-        tok.bos_token
-        + header("system")
-        + system.strip()
-        + "<|end_turn|>"
-        + header("user")
-        + e.query.strip()
-        + "<|end_turn|>"
-        + header("Huginn")
-    )
     cache = StepCache()
     log = {"tokens": 0, "prompt_tokens": 0, "texts": [], "truncated_at_block_size": False}
 
     def assistant(feedback: str | None) -> list[dict]:
-        chunk = (
-            first
-            if feedback is None
-            else (
-                "<|end_turn|>"
-                + header("tool")
-                + feedback.strip()
-                + "<|end_turn|>"
-                + header("Huginn")
-            )
-        )
-        ids = tok.encode(chunk, add_special_tokens=False)
-        # Huginn's rotary table covers BLOCK_SIZE positions; a dialogue that reaches it ends
-        # here (counted unfinished, flagged), where Ouro has no such limit
-        room = BLOCK_SIZE - cache.get_seq_length() - len(ids)
+        if feedback is None:
+            ids = fmt.first_ids(tok, system, e.query)
+        else:
+            ids = fmt.feedback_ids(tok, feedback)
+        # Huginn's rotary table covers block_size positions (the retrofit keeps the same cap); a
+        # dialogue that reaches it ends here (counted unfinished, flagged), where Ouro has no limit
+        room = block_size - cache.get_seq_length() - len(ids)
         if room <= 0:
             log["truncated_at_block_size"] = True
             return []
@@ -115,6 +106,12 @@ def dialogue(model, tok, e, functions, r: int, args, stop_ids) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--adapters", default=None, help="huginn_sft adapters (none: base model)")
+    ap.add_argument(
+        "--model",
+        choices=sorted(CHAT),
+        default=None,
+        help="base model (default: the adapters' model, else huginn)",
+    )
     ap.add_argument("--tasks", default="nestful")
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--n", type=int, default=480)
@@ -124,13 +121,19 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=256)
     args = ap.parse_args()
 
-    model, tok = load_adapted(args.adapters)
-    stop_ids = {tok.convert_tokens_to_ids(t) for t in ("<|end_turn|>", "<|end_text|>")}
+    if args.adapters:
+        trained = adapters_model(args.adapters)
+        assert args.model in (None, trained), f"--model {args.model}, adapters are for {trained}"
+        args.model = trained
+    else:
+        args.model = args.model or "huginn"
+    model, tok = load_adapted(args.adapters, args.model)
+    stop_ids = CHAT[args.model].stop_ids(tok)
     examples, functions = requests(
         args.start + args.n, None if args.tasks == "nestful" else args.tasks
     )
     examples = examples[args.start :]
-    name = Path(args.adapters).parent.name if args.adapters else "huginn-base"
+    name = Path(args.adapters).parent.name if args.adapters else f"{args.model}-base"
     out = Path(f"results/router_smoke/{name}_{args.tag}")
     out.mkdir(parents=True, exist_ok=True)
     path = out / "examples.jsonl"

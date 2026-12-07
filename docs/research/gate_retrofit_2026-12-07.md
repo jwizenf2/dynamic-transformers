@@ -60,7 +60,52 @@ first adaptive policy to do so in our setting. Batched serving (lockstep decodin
 our October serving benchmark (d3b2bc00: gate speedup over fixed 4 ×1.20/1.06/1.03/1.01 at batch
 1/4/8/16, older fine-tune) is cited with that caveat.
 
-## Part B: retrofitted recurrence (pilot)
+## Part B: retrofitted recurrence, OLMo-2 (pilot)
 
-Pending the port (vendored, audited Raven code for `smcleish/Recurrent-OLMo-2-0425-train-recurrence-16`,
-loader, SFT and evaluation): pilot plan, go/no-go rule and costs are added here before queueing.
+Model: `smcleish/Recurrent-OLMo-2-0425-train-recurrence-16` (McLeish et al., arXiv 2511.07384;
+OLMo-2-0425-1B converted to prelude 4 / recurrent block 6 / coda 4 layers, trained with random
+recurrence, mean 16; Apache-2.0; revision bdfef4da). Code vendored unmodified and audited in
+`third_party/retrofit_olmo2/` (patches only in `scripts/lab/huginn_model.py`'s loader; Huginn's
+behaviour verified unchanged). The same family of checkpoints was evaluated single-turn by
+2608.18171.
+
+Fine-tune (`huginn_sft.py --model retrofit-olmo2`): LoRA r32/α64 on prelude, core, coda and
+adapter; chain v3's stage-2 data mix (Hermes FC + synthetic chains + MathQA train, 6,000
+conversations, max 2,048 tokens), 1,500 optimizer steps; recurrence sampled as in the checkpoint's
+training (mean 16, gradient through the last 8). Chat format: OLMo-2-Instruct's Tulu template with
+a tool role, tags as plain text, stop at the trained EOS. Not the identical recipe to Huginn's run
+(8 vs 4 backpropagated steps, a different template): model-matched choices, stated as such.
+
+Pilot evaluation (`huginn_nestful.py`, multi-turn, every call executed, NESTful grading): NESTful
+[0, 240) and the first 240 GSM8K test tasks in the depth-balanced order (as Ouro's runs) at 2, 4,
+8, 16, 32 recurrences. Shallow = 4, deep = 16 (the trained mean), stable = 32 (2x); 2 is far
+outside the trained depth distribution (a floor reading, like Huginn's 4). Before the evaluation,
+the fine-tune's held-out validation CE at 4/16/32 is reported (a cheap check that depth still
+lowers the loss after LoRA).
+
+Go/no-go per benchmark, fixed now: continue to the full evaluation (the remaining requests of
+NESTful [0, 720) or GSM8K 800, the full-plan condition at 4 and 16, P1–P5 and P7 by
+`replication_metrics.py --shallow 4 --deep 16 --stable 32`, and the non-looped parent
+OLMo-2-0425-1B with the same LoRA recipe as 2608.18171's control) only if (a) accuracy at 16
+recurrences is >= .10, (b) at least 12 of the 240 requests are wrong at 4 and right at 16 (5%,
+Huginn's rate: 24 of 480), and (c) the paired 4 → 16 gain has a 90% bootstrap lower bound > 0
+(the reverse count, right at 4 and wrong at 16, is reported). The parent control is deferred to the
+full evaluation because it needs a separate non-looped pipeline and only matters if the retrofit
+is usable. If neither benchmark passes, the retrofit is reported as too weak for the analysis (with
+its accuracy by depth), as 2608.18171 found retrofitted models far weaker than Ouro on NESTful.
+Secondary: accuracy split by whether the dialogue stayed within 1,024 positions (the retrofit's
+training length; nearly all NESTful dialogues exceed it, fewer GSM8K ones).
+
+Risks stated before running: the retrofit was trained on 1,024-token sequences while NESTful
+prompts are 850–1,000 tokens and dialogues run longer (evaluation cap 4,096 positions, as for
+Huginn); a 1B model may sit at the floor. Cost estimate: fine-tune 6–15 h, pilot evaluation
+~5–10 h on the lab (MacBook: 2–3 min per request for all five depths). Runs after the exit-gate
+job (GPU jobs strictly sequential). The adapters, training state and pilot rows are copied to
+`~/AI/keep/retrofit-chain` by hand after each stage (the lab sandbox blocks writes outside the
+project); the plan restores them into a fresh folder.
+
+Review before queueing (2026-12-07, applied): restore stages for a kept state/adapters; stale
+comments fixed; the 20/240 bar lowered to Huginn's 5% rate with a paired-gain condition; the
+non-looped parent control scheduled for the full evaluation; the 1,024-position split and the
+depth-2 floor note added. Huginn's SFT/eval code paths verified unchanged (prompt and stop ids,
+defaults, output folders).

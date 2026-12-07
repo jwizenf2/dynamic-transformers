@@ -2,6 +2,17 @@
 
     python scripts/lab/huginn_sft.py --name huginn-chain \
         --extra-data results/chains/chains_s1_n8000_p0.2_s0.1.json results/mathqa/train_sft.json
+    python scripts/lab/huginn_sft.py --model retrofit-olmo2 --name retrofit-chain --extra-data ...
+
+``--model retrofit-olmo2`` trains the retrofitted-recurrence OLMo-2-0425-1B (McLeish et al. 2025;
+``huginn_model.load_retrofit_olmo2``) the same way, with these differences: dialogues in
+OLMo-2-Instruct's text template (``huginn_model.TuluChat``: role tags as plain text, assistant turns
+end with EOS ``<|endoftext|>``, loss on the assistant text and that EOS); gradient through the last
+8 steps by default (the checkpoint's ``mean_backprop_depth``; its sampler, in the authors'
+``train.py``, is the same log-normal Poisson draw with mean 16); activation checkpointing per
+recurrence step through ``huginn_model.enable_core_checkpointing`` (the vendored code has none);
+outputs under ``results/retrofit_sft/<name>``. The LoRA targets have the same module names
+(``Wqkv``, ``proj``, ``fc``, ``proj``, ``adapter``); the OLMo-2 q/k norms stay frozen.
 
 Why: Huginn is a base model; zero-shot it writes tool-call syntax only at >= 16 steps and never the
 right call (``huginn_check.py``). To compare it with chain v3 it gets the same training mix as chain
@@ -58,8 +69,14 @@ from huggingface_hub import hf_hub_download
 from safetensors.torch import save_file
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from huginn_model import load_huginn  # noqa: E402
-from ouro_lora_sft import HERMES, HERMES_FILES, HERMES_REVISION, ROLES  # noqa: E402
+from huginn_model import (  # noqa: E402
+    CHAT,
+    RETROFIT_REVISION,
+    REVISION,
+    enable_core_checkpointing,
+    load_model,
+)
+from ouro_lora_sft import HERMES, HERMES_FILES, HERMES_REVISION  # noqa: E402
 
 TARGETS = {"attn": ("Wqkv", "proj"), "mlp": ("fc", "proj")}
 
@@ -103,19 +120,13 @@ def lora_state(loras: dict[str, LoRALinear]) -> dict[str, torch.Tensor]:
     }
 
 
-def encode(tok, row: dict, max_len: int):
-    """(ids, assistant-target mask) in Huginn's chat template, or None if over max_len."""
-    ids, mask = [tok.bos_token_id], [0]
-    for m in row["conversations"]:
-        role = ROLES[m["from"]]
-        head = tok.encode(
-            f"<|begin_header|>{'Huginn' if role == 'assistant' else role}<|end_header|>\n\n",
-            add_special_tokens=False,
-        )
-        body = tok.encode(m["value"].strip() + "<|end_turn|>", add_special_tokens=False)
-        ids += head + body
-        mask += [0] * len(head) + [int(role == "assistant")] * len(body)
-    return (ids, mask) if len(ids) <= max_len else None
+def encode(tok, row: dict, max_len: int, model: str = "huginn"):
+    """(ids, assistant-target mask) in the model's chat template, or None if over max_len."""
+    return CHAT[model].encode(tok, row, max_len)
+
+
+OUT_ROOT = {"huginn": "results/huginn_sft", "retrofit-olmo2": "results/retrofit_sft"}
+BACKPROP_DEFAULT = {"huginn": 4, "retrofit-olmo2": 8}
 
 
 def sample_steps(mean: int, backprop: int) -> tuple[int, int]:
@@ -170,12 +181,13 @@ stop = {"requested": False}
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--name", required=True)
+    ap.add_argument("--model", choices=sorted(CHAT), default="huginn")
     ap.add_argument("--extra-data", nargs="*", default=[])
     ap.add_argument("--hermes-train-n", type=int, default=3000)
     ap.add_argument("--max-train", type=int, default=6000)
     ap.add_argument("--max-len", type=int, default=2048)
     ap.add_argument("--mean-steps", type=int, default=16)
-    ap.add_argument("--backprop-steps", type=int, default=4)
+    ap.add_argument("--backprop-steps", type=int, default=None, help="huginn 4, retrofit 8")
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--alpha", type=float, default=64.0)
     ap.add_argument("--lr", type=float, default=1e-4)
@@ -188,33 +200,38 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()
+    if args.backprop_steps is None:
+        args.backprop_steps = BACKPROP_DEFAULT[args.model]
 
-    out = Path(f"results/huginn_sft/{args.name}")
+    out = Path(f"{OUT_ROOT[args.model]}/{args.name}")
     out.mkdir(parents=True, exist_ok=True)
     if (out / "done").exists():
         print(json.dumps({"skip": "finished", "name": args.name}), flush=True)
         return
     signal.signal(signal.SIGUSR1, lambda s, f: stop.update(requested=True))
-    model, tok = load_huginn()
+    model, tok = load_model(args.model)
     device = next(model.parameters()).device
     for p in model.parameters():
         p.requires_grad_(False)
     loras = add_lora(model, args.rank, args.alpha)
-    model.gradient_checkpointing = True
+    if args.model == "huginn":
+        model.gradient_checkpointing = True
+    else:
+        enable_core_checkpointing(model)
     params = [p for m in loras.values() for p in (m.lora_a, m.lora_b)]
 
     hermes = []
     for fname in HERMES_FILES:
         path = hf_hub_download(HERMES, fname, repo_type="dataset", revision=HERMES_REVISION)
         hermes += json.loads(Path(path).read_text(encoding="utf-8"))
-    enc_h = [e for e in (encode(tok, r, args.max_len) for r in hermes) if e]
+    enc_h = [e for e in (encode(tok, r, args.max_len, args.model) for r in hermes) if e]
     random.Random(0).shuffle(enc_h)
     n_val = len(enc_h) // 10
     val, train_h = enc_h[: args.eval_n], enc_h[n_val:]
     pool = random.Random(args.seed + 2).sample(train_h, min(args.hermes_train_n, len(train_h)))
     for path in args.extra_data:
         rows = json.loads(Path(path).read_text(encoding="utf-8"))
-        pool += [e for e in (encode(tok, r, args.max_len) for r in rows) if e]
+        pool += [e for e in (encode(tok, r, args.max_len, args.model) for r in rows) if e]
     rng = random.Random(args.seed)
     train = rng.sample(pool, min(args.max_train, len(pool)))
     total = args.max_steps or int(len(train) * args.epochs) // args.grad_accum
@@ -245,6 +262,7 @@ def main() -> None:
         "n_val": len(val),
         "total_steps": total,
         "hermes_revision": HERMES_REVISION,
+        "model_revision": REVISION if args.model == "huginn" else RETROFIT_REVISION,
         "trainable_params": sum(p.numel() for p in params),
     }
     (out / "config.json").write_text(json.dumps(meta, indent=1))

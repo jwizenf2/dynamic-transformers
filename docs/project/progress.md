@@ -1282,3 +1282,10 @@ No existing user file was removed and no full-scale training was launched.
   seeds and sets (recovery .45–.57 at T = 64; router never beats the mix); R4 8-loop drop in all
   seeds (−.30/−.42/−.12; seed 2 misses the −.10 rule by .007); R2 Ouro-1.4B on GSM8K supports
   P1, P2, P3, P5 but not P4/P7 (it already degrades at 6 loops, −.113).
+- 2026-12-07 related work: Popescu et al. (arXiv 2608.18171) already show depth helps
+  single-turn tool calling for Ouro and retrofitted Llama/OLMo, plus an exit-gate "adaptive" result
+  compared with fixed depths only. Response, pre-registered in `gate_retrofit_2026-12-07.md`:
+  (A) Ouro's exit gate in our multi-turn protocol vs the fixed-depth mix, job 3e5ed1c0 (commit
+  7fcce02, running); (B) retrofitted-recurrence OLMo-2-0425-1B ported (vendored, audited code in
+  `third_party/retrofit_olmo2/`, loader in `huginn_model.py`, Huginn outputs verified unchanged),
+  pilot plan `run_stages.py --plan retrofit` with a go/no-go rule, queued after job 3e5ed1c0.

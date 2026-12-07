@@ -100,6 +100,9 @@ MATHQA = "results/mathqa/train_sft.json"
 HUGINN = "results/huginn_sft/huginn-chain/adapters.safetensors"
 HUGINN_DONE = "results/huginn_sft/huginn-chain/done"
 HUGINN_KEEP_STATE = f"{KEEP}/huginn-chain/state.pt"
+RETROFIT = "results/retrofit_sft/retrofit-chain/adapters.safetensors"
+RETROFIT_DONE = "results/retrofit_sft/retrofit-chain/done"
+RETROFIT_KEEP = f"{KEEP}/retrofit-chain"  # copied there by hand (the lab sandbox blocks writes)
 PLAN480 = "results/nestful_plans/full480_tasks.jsonl"
 GSM8K = "results/gsm8k/test_tasks.jsonl"
 GSM8K_PLAN = "results/gsm8k_plans/full_tasks.jsonl"
@@ -442,6 +445,50 @@ PLANS = {
             "cmd": [PY, "scripts/lab/huginn_nestful.py", "--adapters", HUGINN, "--tasks", PLAN480]
             + ["--n", "480", "--steps", "8", "32", "--tag", "plan_full"],
             "needs": [HUGINN_DONE, PLAN480],
+        },
+    ],
+    # docs/research/gate_retrofit_2026-12-07.md, part B (pilot, go/no-go per benchmark):
+    # retrofitted-recurrence OLMo-2-0425-1B, the Huginn recipe (chain v3's stage-2 mix, LoRA r32,
+    # depth drawn per micro-step with mean 16, gradient through the last 8 steps as in the
+    # checkpoint's training), then NESTful [0, 240) and GSM8K's first 240 at 2–32 recurrences. A
+    # kept training state or finished adapters (RETROFIT_KEEP) are restored into a fresh folder.
+    "retrofit": [
+        {
+            "cmd": [PY, "scripts/lab/make_chains.py", "--n", "8000", "--seed", "1"]
+            + ["--parallel-p", "0.2", "--single-p", "0.1"],
+            "skip_if": CHAINS_V2,
+        },
+        {"cmd": [PY, "scripts/lab/make_mathqa.py"], "skip_if": MATHQA},
+        {"cmd": ["mkdir", "-p", "results/retrofit_sft/retrofit-chain"]},
+        {
+            "cmd": ["cp", f"{RETROFIT_KEEP}/state.pt", "results/retrofit_sft/retrofit-chain/"],
+            "needs": [f"{RETROFIT_KEEP}/state.pt"],
+            "skip_if": "results/retrofit_sft/retrofit-chain/state.pt",
+        },
+        {
+            "cmd": ["cp", f"{RETROFIT_KEEP}/adapters.safetensors", f"{RETROFIT_KEEP}/config.json"]
+            + [f"{RETROFIT_KEEP}/done", "results/retrofit_sft/retrofit-chain/"],
+            "needs": [f"{RETROFIT_KEEP}/done"],
+            "skip_if": RETROFIT_DONE,
+        },
+        {
+            "cmd": [PY, "scripts/lab/huginn_sft.py", "--model", "retrofit-olmo2"]
+            + ["--name", "retrofit-chain", "--resume", "--extra-data", CHAINS_V2, MATHQA],
+            "needs": [CHAINS_V2, MATHQA],
+            "skip_if": RETROFIT_DONE,
+        },
+        {
+            "cmd": [PY, "scripts/lab/huginn_nestful.py", "--adapters", RETROFIT]
+            + ["--tasks", "nestful", "--n", "240", "--steps", "2", "4", "8", "16", "32"]
+            + ["--tag", "nestful"],
+            "needs": [RETROFIT_DONE],
+        },
+        {"cmd": [PY, "scripts/lab/make_gsm8k.py"], "skip_if": GSM8K},
+        {
+            "cmd": [PY, "scripts/lab/huginn_nestful.py", "--adapters", RETROFIT]
+            + ["--tasks", GSM8K, "--n", "240", "--steps", "2", "4", "8", "16", "32"]
+            + ["--tag", "gsm8k"],
+            "needs": [RETROFIT_DONE, GSM8K],
         },
     ],
 }
