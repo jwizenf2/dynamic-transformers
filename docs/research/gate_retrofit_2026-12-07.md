@@ -109,3 +109,40 @@ comments fixed; the 20/240 bar lowered to Huginn's 5% rate with a paired-gain co
 non-looped parent control scheduled for the full evaluation; the 1,024-position split and the
 depth-2 floor note added. Huginn's SFT/eval code paths verified unchanged (prompt and stop ids,
 defaults, output folders).
+
+## Results, Part A (job 3e5ed1c0, finished 2026-12-08; `results/gate_multiturn/analysis.json`)
+
+Validation: q = 1.0 reproduced the stored 4-loop dialogue on 20/20 requests per set (texts and
+outcomes). Prompt tokens are 85% (NESTful) and 87% (GSM8K) of a 4-loop dialogue's tokens.
+
+| Set, q | accuracy | cost vs fixed 4 | exit/generated token | gain vs 1–4 hull (90% CI) | gate − fixed 4 (90% CI) | G1 |
+|---|---|---|---|---|---|---|
+| NESTful 0.3 | .453 | .896 | 1.20 | −.025 (−.043 to −.007) | −.047 (−.069 to −.025) | not better |
+| **NESTful 0.5 (primary)** | .457 | .931 | 2.09 | **−.028 (−.043 to −.014)** | −.043 (−.061 to −.025) | **NOT BETTER THAN MIX** |
+| NESTful 0.65 | .492 | .964 | 3.04 | −.001 (−.012 to +.011) | −.008 (−.021 to +.004) | not better |
+| NESTful 0.8 | .500 | .999 | 3.98 | +.0002 | .000 | = fixed 4 |
+| GSM8K 0.3 | .723 | .906 | 1.20 | −.031 (−.048 to −.014) | −.041 (−.061 to −.020) | not better |
+| GSM8K 0.5 | .765 | .932 | 2.09 | +.008 (−.004 to +.021) | +.001 (−.014 to +.016) | inconclusive |
+| GSM8K 0.65 | .760 | .966 | 3.03 | −.000 (−.008 to +.007) | −.004 (−.013 to +.005) | not better |
+| GSM8K 0.8 | .764 | .999 | 3.98 | +.0001 | .000 | = fixed 4 |
+
+Fixed depths 1–4: NESTful .168/.374/.449/.500 at .25/.51/.76/1.0x; GSM8K .295/.605/.738/.764.
+At q = 0.8 the gate exits at pass ~4 on almost every token, i.e. it is fixed 4 loops; the script's
+flag reads "GATE BEATS MIX" from a +.0002 hull-interpolation artifact (interval +.0001 to +.0002),
+reported here as equal to fixed 4.
+
+G1 (primary, NESTful q = 0.5): NOT BETTER THAN MIX (−.028, CI −.043 to −.014); the gate loses
+4.3 points against fixed 4 at 0.93x cost. On GSM8K at q = 0.5 it matches fixed 4 (+.001) at 0.93x
+cost and beats the 2/4 chord (+.023, CI +.008 to +.037), but not the 1–4 hull (inconclusive).
+G2 SUPPORTED: cost >= 0.90x at q = 0.5 on both sets (.931, .932); even at q = 0.3, where generated
+tokens exit at pass 1.2, the cost is .90x, because the prompt (85–87% of tokens) must run every
+pass. G3 SUPPORTED on both sets at every q: mean exit on 6–8-call minus 2–3-call requests
++.010 to +.043 passes (all intervals within ±0.2; Spearman .18–.79 with chain length reflects
+these tiny, consistent shifts).
+
+Reading: in multi-turn executed dialogues the per-token gate halves the loops per generated token
+(2.09 at q = 0.5, the metric 2608.18171 reports) but saves only ~7% of loop-tokens, and it does not
+give harder requests more depth. On GSM8K it matches fixed 4 at 0.93x, consistent with
+2608.18171's single-turn claim; on NESTful's longer chains it costs 4 points; at no threshold does
+it beat the best mix of fixed depths. Per-token adaptivity therefore does not rescue per-request
+allocation: it trims depth uniformly where the shared prompt dominates the cost.

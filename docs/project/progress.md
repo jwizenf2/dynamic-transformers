@@ -1289,3 +1289,8 @@ No existing user file was removed and no full-scale training was launched.
   7fcce02, running); (B) retrofitted-recurrence OLMo-2-0425-1B ported (vendored, audited code in
   `third_party/retrofit_olmo2/`, loader in `huginn_model.py`, Huginn outputs verified unchanged),
   pilot plan `run_stages.py --plan retrofit` with a go/no-go rule, queued after job 3e5ed1c0.
+- 2026-12-08 exit gate in multi-turn (job 3e5ed1c0): validation 20/20 per set; NESTful q 0.5
+  −.028 vs the 1–4 hull (NOT BETTER THAN MIX), −.043 vs fixed 4 at 0.93x cost; GSM8K q 0.5 matches
+  fixed 4 at 0.93x (inconclusive vs hull, beats 2/4 chord); loops per generated token halve (2.09)
+  but loop-token saving is ~7% (prompts 85–87% of tokens); exit depth flat across chain lengths.
+  Retrofit pilot queued (job c50bc88d, commit 122ad53).
