@@ -146,3 +146,36 @@ give harder requests more depth. On GSM8K it matches fixed 4 at 0.93x, consisten
 2608.18171's single-turn claim; on NESTful's longer chains it costs 4 points; at no threshold does
 it beat the best mix of fixed depths. Per-token adaptivity therefore does not rescue per-request
 allocation: it trims depth uniformly where the shared prompt dominates the cost.
+
+## Results, Part B pilot (job c50bc88d, finished 2026-12-09, 11.2 h; adapters and rows kept in
+## `~/AI/keep/retrofit-chain`)
+
+Fine-tune: 1,500 steps; held-out validation CE at 4/16/32 recurrences .404/.397/.397 (step 250)
+→ .328/.324/.323 (step 1,500): depth barely lowers the loss beyond 4.
+
+Accuracy by recurrences 2 / 4 / 8 / 16 / 32 (240 requests each; ~5 calls per dialogue, tool
+errors <= .07):
+
+| Set | 2 | 4 | 8 | 16 | 32 | 4 → 16: wins / losses | gain (90% CI) | Go/no-go |
+|---|---|---|---|---|---|---|---|---|
+| NESTful [0, 240) | .025 | .146 | .175 | .158 | .154 | 9 / 6 | +.013 (−.013 to +.042) | NO-GO |
+| GSM8K first 240 | .067 | .212 | .229 | .221 | .221 | 13 / 11 | +.008 (−.025 to +.042) | NO-GO |
+
+NESTful fails (a) is met (.158 >= .10) but (b) 9 < 12 wins and (c) the interval includes 0;
+GSM8K meets (a) and (b) (13 wins) but fails (c). By the pre-registered rule the retrofit is not
+carried to the full evaluation. Secondary: only 4% (NESTful) and 2% (GSM8K) of dialogues stay
+within the 1,024 training positions, so the split is uninformative (accuracy at 16 inside /
+outside .22/.16 and .50/.22 on 9 and 5 requests).
+
+Exploratory (not pre-registered): the retrofit is stronger than Huginn on NESTful (.15–.18 vs
+.04–.09) but its depth benefit is spent by 4–8 recurrences, well below its training mean of 16:
+2 → 8 recurrences gains +.150 (NESTful) and +.162 (GSM8K), 8 → 32 nothing. The requests that
+2 → 8 fixes were mostly formulation errors at 2 (wrong plan or operation: NESTful 31/36, .86;
+GSM8K 34/43, .79, with 9 unfinished), the same pattern as P1 for Ouro and Huginn; 2 is outside the
+trained depth distribution, so this is a floor comparison and not a test.
+
+Reading: a second pretrained family (OLMo-2, retrofitted) shows depth helping tool calling only up
+to a few recurrences and the fixes being formulation errors, but it has too little depth headroom
+in the trained range for the chain-length, plan and routing analyses. Reported as partial,
+exploratory support alongside Huginn; the non-looped parent control and the Llama-3.2 retrofit
+are not run.

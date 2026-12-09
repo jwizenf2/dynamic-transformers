@@ -1294,3 +1294,7 @@ No existing user file was removed and no full-scale training was launched.
   fixed 4 at 0.93x (inconclusive vs hull, beats 2/4 chord); loops per generated token halve (2.09)
   but loop-token saving is ~7% (prompts 85–87% of tokens); exit depth flat across chain lengths.
   Retrofit pilot queued (job c50bc88d, commit 122ad53).
+- 2026-12-09 retrofit OLMo-2 pilot (job c50bc88d): NO-GO on both sets by the pre-registered rule
+  (4 → 16 gain +.013 / +.008, intervals include 0); accuracy rises 2 → 8 then flat (NESTful
+  .025/.146/.175/.158/.154, GSM8K .067/.212/.229/.221/.221); exploratory: 2 → 8 fixes are
+  formulation errors (.86/.79). Reported as partial support; full evaluation not run.
