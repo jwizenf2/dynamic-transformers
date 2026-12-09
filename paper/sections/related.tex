@@ -18,7 +18,7 @@ one turn at a time, errors are classified against the gold chain, every allocati
 (including their gate) is compared with random mixes of fixed depths at equal compute, and the
 confirmatory tests are pre-registered and replicated across seeds, model sizes and benchmarks.
 Retrofitted recurrence converts pretrained transformers into looped ones
-\citep{mcleish2025retrofitted}; we test one such model as a second family.
+\citep{mcleish2026teaching}; we test one such model as a second family.
 
 \paragraph{Adaptive depth: halting, early exit and routing.}
 Adaptive computation time \citep{graves2016adaptive} and PonderNet \citep{banino2021pondernet}
@@ -32,7 +32,14 @@ token or per input
 \citep{raposo2024mod,he2025routertuning,luo2025flexidepth,heakl2026drllm,li2025cola}, in one
 case choosing exit layers with reinforcement learning \citep{zhu2026lede}.
 Mixture-of-Recursions trains a per-token router over recursion depth during pretraining
-\citep{bae2025mor}. We test both granularities in agentic use: per-request routers
+\citep{bae2025mor}. Token-level deciders that loop only on hard tokens
+\citep{fu2026think,you2026improving} and training-free halting on output convergence
+\citep{logan2026pertoken} report savings in single-pass generation; with batching, Ouro's gate
+keeps only part of its saving \citep{gan2026sansi}, unless depth is batched continuously
+\citep{schwethelm2026depth}. In standard transformers, an oracle that allocates layers per
+sequence uses far fewer of them, while per-token control from hidden states fails
+\citep{glavas2024dynamic}; and for multi-turn agents, handing a dialogue to a stronger model later
+does not beat choosing the model at the start \citep{matos2026handoff}. We test both granularities in agentic use: per-request routers
 fitted on a frozen looped model's own early signals, and Ouro's per-token gate, and find that
 neither targets the requests that need depth.
 

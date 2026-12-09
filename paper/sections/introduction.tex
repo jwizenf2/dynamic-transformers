@@ -7,7 +7,7 @@ token instead of stacking distinct layers
 inference-time dial: the same checkpoint can run shallow and cheap or deep and more accurate.
 Looped models are now released by several groups, including Ouro \citep{zhu2025ouro}, Huginn
 \citep{geiping2025recurrent} and Dory \citep{nvidia2026dory}, and pretrained transformers can be
-converted into looped ones \citep{mcleish2025retrofitted}. For tool use,
+converted into looped ones \citep{mcleish2026teaching}. For tool use,
 \citet{popescu2026toolcalling} show that more loops improve compositional function calling on
 single-turn benchmarks, and that Ouro's exit gate keeps most of the accuracy with fewer loops per
 token.
@@ -22,7 +22,7 @@ a looped model could match its full-depth accuracy at a fraction of the compute.
 We study both questions on multi-step tool use in a multi-turn protocol: the model emits calls,
 every call is executed, its result is returned, and the dialogue continues until the model stops;
 the final result is checked exactly. We fine-tune Ouro-2.6B for chained calls and evaluate on the
-math portion of NESTful \citep{basu2024nestful} and on GSM8K \citep{cobbe2021gsm8k} converted to
+math portion of NESTful \citep{basu2024nestful} and on GSM8K \citep{cobbe2021training} converted to
 the same tool format. Every policy is compared with fixed depths and with random mixes of fixed
 depths at equal compute, and the confirmatory tests were written down before the data they use
 was collected. Our findings:

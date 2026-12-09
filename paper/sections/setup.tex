@@ -8,12 +8,12 @@ $d$ loops costs $d$ times the forward compute of one pass, and the states of loo
 depend on whether more loops follow, so a run can switch from $d$ to $d' > d$ loops by computing
 only the missing loops. We fine-tune with LoRA \citep{hu2022lora} (rank 32, every attention and
 MLP projection, shared across loops) in two stages: Hermes function-calling conversations
-\citep{hermesfc}, then a mix of 8,000 synthetic executed call chains, 8,000 MathQA-train problems
+\citep{nousresearch2024hermes}, then a mix of 8,000 synthetic executed call chains, 8,000 MathQA-train problems
 rendered as dialogues with executed calls and 3,000 Hermes conversations as replay. The loss
 averages the cross-entropy of the outputs after each of the four loops, so every fixed depth is
 trained to be usable on its own; the exit gate is left as pretrained. We train three seeds of this
 recipe and one copy on Ouro-1.4B (24 layers). For other families we fine-tune Huginn-0125
-\citep{geiping2025recurrent} and a retrofitted OLMo-2-1B \citep{mcleish2025retrofitted} with the
+\citep{geiping2025recurrent} and a retrofitted OLMo-2-1B \citep{mcleish2026teaching} with the
 same data, sampling the recurrence count per step as in their pretraining (Appendix~\pending{A}).
 
 \paragraph{Benchmarks.}
@@ -23,7 +23,7 @@ and use [0, 720) for the main analyses (median 5 calls, 19\% with 9 or more) and
 unseen confirmation set (median 4; the ordering exhausts the long chains first).
 Its problems come from the MathQA test split \citep{amini2019mathqa}; our MathQA-train dialogues
 are filtered against it, and against validation, by template similarity and computation identity
-(\S\ref{sec:audit}). As a second benchmark we convert GSM8K's test split \citep{cobbe2021gsm8k}:
+(\S\ref{sec:audit}). As a second benchmark we convert GSM8K's test split \citep{cobbe2021training}:
 each annotated calculation becomes a call to one of NESTful's tools, intermediate results are
 passed by reference, and a problem is kept if its chain executes to the gold answer and every
 intermediate result is used (950 of 1,319; 2--12 calls, median 4). We use the first 800 in the same
