@@ -1,0 +1,57 @@
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Models.}
+Our main model is Ouro-2.6B \citep{zhu2025ouro}, a 48-layer stack applied up to four times per
+token, with a separate KV cache per loop and an exit gate trained during pretraining. Running
+$d$ loops costs $d$ times the forward compute of one pass, and the states of loops $1..d$ do not
+depend on whether more loops follow, so a run can switch from $d$ to $d' > d$ loops by computing
+only the missing loops. We fine-tune with LoRA \citep{hu2022lora} (rank 32, every attention and
+MLP projection, shared across loops) in two stages: Hermes function-calling conversations
+\citep{hermesfc}, then a mix of 8,000 synthetic executed call chains, 8,000 MathQA-train problems
+rendered as dialogues with executed calls and 3,000 Hermes conversations as replay. The loss
+averages the cross-entropy of the outputs after each of the four loops, so every fixed depth is
+trained to be usable on its own; the exit gate is left as pretrained. We train three seeds of this
+recipe and one copy on Ouro-1.4B (24 layers). For other families we fine-tune Huginn-0125
+\citep{geiping2025recurrent} and a retrofitted OLMo-2-1B \citep{mcleish2025retrofitted} with the
+same data, sampling the recurrence count per step as in their pretraining (Appendix~\pending{A}).
+
+\paragraph{Benchmarks.}
+NESTful's math portion \citep{basu2024nestful} has executable functions and gold chains of
+dependent calls; we order its 1,416 requests so that every dependency depth is represented early
+and use [0, 720) for the main analyses (median 5 calls, 19\% with 9 or more) and [720, 1200) as an
+unseen confirmation set (median 4; the ordering exhausts the long chains first).
+Its problems come from the MathQA test split \citep{amini2019mathqa}; our MathQA-train dialogues
+are filtered against it, and against validation, by template similarity and computation identity
+(\S\ref{sec:audit}). As a second benchmark we convert GSM8K's test split \citep{cobbe2021gsm8k}:
+each annotated calculation becomes a call to one of NESTful's tools, intermediate results are
+passed by reference, and a problem is kept if its chain executes to the gold answer and every
+intermediate result is used (950 of 1,319; 2--12 calls, median 4). We use the first 800 in the same
+depth-balanced order. None of our fine-tunes saw GSM8K. BFCL \citep{patil2025bfcl} serves as a
+single-turn contrast.
+
+\paragraph{Protocol.}
+A dialogue starts with a system prompt listing the tools and the user's question. Each assistant
+turn may emit calls in the Hermes format; every call is executed with NESTful's functions, the
+results are returned in a tool turn, and the dialogue continues until a turn has no calls or
+eight turns have calls. As in NESTful's scorer, the prediction is the result of the last
+executed call, compared with the gold answer after rounding to the gold's precision. Decoding is
+greedy, at most 256 tokens per turn, with the same prompt, cache handling and stop tokens at every
+depth. An audit of the pipeline (Appendix~\pending{B}) found every gold chain executable, stored
+grades equal to re-grading, and no condition that favours one depth; MathQA golds carry float
+noise that lowers MathQA accuracy by about 1.4 points at every depth.
+
+\paragraph{Compute and baselines.}
+We count compute in loop-tokens: a dialogue at $d$ loops costs $d$ times its prompt and generated
+tokens. Escalating from two to four loops after $k$ tokens costs the four-loop dialogue plus the
+$2k$ already spent; prefix caches of the shared system prompt are not credited. Any allocation
+policy is compared with the best random mix of fixed depths at the same expected cost, the upper
+concave hull of the fixed-depth (cost, accuracy) points; between two and four loops this is the
+chord from two to four or, where three loops lies above it, fixed three loops.
+
+\paragraph{Pre-registration.}
+Each confirmatory test (its data, statistic, decision rule and a power estimate where relevant)
+was written in the project log and reviewed before the data were collected, and the analysis code
+was committed before it was run. We report the outcome of every pre-registered test, including
+those that failed, and label exploratory analyses as such. Intervals are 90\% paired bootstrap
+intervals over requests (2,000 resamples).

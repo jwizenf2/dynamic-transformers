@@ -1,18 +1,20 @@
 \begin{abstract}
-Looped language models apply a shared stack of layers several times per token, so a single
-model can trade inference compute for accuracy by changing how many loops it runs. This makes
-them a natural fit for agents, whose requests range from single tool calls to long chains of
-dependent calls. In practice, however, deployed looped models run a fixed number of loops for
-every request, and per-token exit gates lose most of their savings once requests are decoded in
-batches. Can a looped model decide, request by request, when extra loops are worth their cost?
-We study depth allocation in looped models for multi-step tool use and propose an escalation
-router: every request starts at a low loop count, and the model switches to full depth only when
-its own early loops disagree on the decision tokens of its first tool call, a signal it computes
-anyway. A controlled analysis motivates this design: choosing depth separately for each tool call
-gives no gain beyond a sampling control with the same budget, whereas the depth a request needs
-is a stable property that early loops reveal and the request text does not. On held-out NESTful
-requests with a fine-tuned Ouro-2.6B, the router \pending{matches full-depth accuracy at X\% of
-its compute}. We also show that most MathQA validation problems have near-duplicates in its
-training split, a source of inflated results for work that trains on MathQA, and provide clean
-splits.
+Looped language models run a shared stack of layers several times per token, so one checkpoint
+can trade compute for accuracy. Recent work shows that more loops improve compositional tool
+calling. We ask what the extra loops buy and whether they can be spent only where needed. On
+multi-turn tool use with every call executed (NESTful and GSM8K as tool chains), a fine-tuned
+Ouro-2.6B gains 12--19 points from two to four loops (\fixedNTwo{} to \fixedNFour{} on NESTful,
+\fixedGTwo{} to \fixedGFour{} on GSM8K), and the requests that depth fixes were mostly
+formulation errors at two loops, a wrong plan or operation rather than a wrong argument
+(\formShareSoneN{}--\formShareSoneG{} of fixes across seeds, sizes and benchmarks). The gain
+grows with chain length, mostly disappears once the plan is given on short chains, and the set
+of requests that need depth is stable across deeper runs. Yet this need cannot be allocated per
+request. Routers reading the model's own early loops, from logistic regression to networks on
+hidden states trained on \scaleN{} problems, never beat running every request at a fixed
+intermediate depth on held-out data; the signal they need appears only once the shallow and deep
+runs have already diverged, and switching depth at that point recovers about half of the benefit.
+Ouro's per-token exit gate halves the loops per generated token but saves only 7\% of compute in
+multi-turn dialogues and does not give harder requests more depth. The findings replicate across
+three training seeds, two model sizes and both benchmarks, with partial support from two other
+looped families.
 \end{abstract}

@@ -1,0 +1,22 @@
+\section*{Limitations}
+
+\paragraph{Models.} The full analysis uses one looped family (Ouro, 1.4B and 2.6B), fine-tuned by
+us with one recipe. Huginn-0125 and a retrofitted OLMo-2 give only partial support: both are weak
+on our benchmarks after fine-tuning, so analyses that compare gains across conditions sit near
+their accuracy floor. Ouro's exit gate was used as pretrained; a gate trained on our data might
+behave differently.
+
+\paragraph{Tasks.} All multi-step benchmarks are arithmetic tool chains (NESTful's math portion
+and GSM8K converted to the same tools); NESTful's other domains have no executable functions.
+BFCL is single-turn. Whether formulation dominates depth's benefit for other tools is untested.
+
+\paragraph{Measurement.} Decoding is greedy, so per-request outcomes carry decoding noise; we
+mitigate this with stability checks at deeper loops and cross-seed replication. Compute is counted
+in loop-tokens rather than measured latency, and prefix caching of shared system prompts is not
+credited; both would change absolute savings but not the comparisons at equal compute. NESTful's
+scorer accepts answers within rounding of the gold, which credits a few approximate answers;
+strict grading leaves the sets of requests that depth fixes essentially unchanged.
+
+\paragraph{Routers.} We tested routers on signals from loops 1--2 and on hidden states, up to
+8,041 labelled problems. Routers with access to external models, retrieval or verification of
+proposed calls were out of scope.

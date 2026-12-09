@@ -1,0 +1,48 @@
+% TODO macros: seed-0 NESTful [0,720) P1-P5 (regenerate with replication_metrics), 73 long requests
+\section{What extra loops buy}
+\label{sec:buys}
+
+\paragraph{Accuracy by depth.}
+Table~\pending{1} gives accuracy at each loop count. On NESTful [0, 720), one to four loops solve
+\fixedNOne{}, \fixedNTwo{}, \fixedNThree{} and \fixedNFour{} of requests; on GSM8K
+\fixedGOne{}, \fixedGTwo{}, \fixedGThree{} and \fixedGFour{}. One loop is too shallow even to
+produce well-formed calls reliably, so we compare two and four loops throughout; three loops lies
+on or just above the chord between them, so it is also the cost-matched baseline for any policy
+that mixes two and four. Beyond the trained depth the picture splits by model size: the 2.6B
+seeds are flat at six loops on GSM8K (\sixMinusFourSoneG{}, \sixMinusFourStwoG{}) but every seed
+falls at eight loops on NESTful (to \eightAccSzero{}, \eightAccSone{} and \eightAccStwo{}), and
+Ouro-1.4B already loses \sixMinusFourOoneG{} at six loops on GSM8K.
+
+\paragraph{Depth fixes formulation.}
+We classify each request that is wrong at two loops and right at four by replaying its two-loop
+dialogue against the gold chain and locating the first divergent call (Appendix~\pending{C}): a
+\emph{wrong plan} (a missing, extra or reordered step), a \emph{wrong operation} (the right step
+with the wrong function), an \emph{invented value} (an argument that is neither in the question
+nor a previous result), an \emph{argument-order} error, stopping early, an unfinished dialogue,
+an execution error, or a format error. Formulation errors, a wrong plan or operation, account for
+\formShareSoneN{}--\formShareSoneG{} of the fixes in every seed, model and benchmark
+(Table~\pending{2}); invented values, argument order and format, the errors one might expect a
+shallow model to make, are rare. Depth changes what the model decides to compute, not how it
+writes the calls.
+
+\paragraph{The gain grows with chain length.}
+If depth fixes the plan, longer plans should gain more. The two-to-four-loop gain on requests with
+6--8 gold calls exceeds the gain on 2--3-call requests by \compoundSzeroG{} on GSM8K (90\% interval
+\compoundCISzeroG{}) and by \compoundSoneN{} and \compoundStwoN{} on NESTful for seeds 1 and 2 (seed 0:
+\pending{+.12}), with every interval above zero except the unseen NESTful slice, which has only 73 long requests
+(\compoundSzeroU{}, \compoundCISzeroU{}).
+
+\paragraph{Given the plan, the benefit of depth shrinks.}
+We rerun every request with the gold sequence of operations stated in the prompt (no values, no
+references). On GSM8K, the two-to-four-loop gain drops by \planGainSzeroG{} (\planCISzeroG{}) with
+the plan, and similarly for the other seeds (\planGainSoneG{}, \planGainStwoG{}). On NESTful the
+aggregate effect depends on the chain-length mix (\planGainSoneN{} to \planGainStwoN{} across
+seeds): on 2--5-call chains the gain falls to about one point with the plan, while on 9+-call chains
+two loops still fail to execute a given plan and depth still helps (Appendix~\pending{D}).
+Depth therefore stands in for planning where execution is easy.
+
+\paragraph{The need for depth is stable.}
+The requests four loops fix are mostly also right at six loops: \stableSzeroU{} on the unseen
+NESTful slice, \stableSoneD{} and \stableStwoD{} for seeds 1 and 2 on NESTful, and
+\stableSzeroG{}--\stableSoneG{} on GSM8K. Which requests need depth is a property of the request
+and the model, not sampling noise, which is the precondition for allocating depth per request.

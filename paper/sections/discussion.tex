@@ -1,0 +1,19 @@
+\section{Discussion}
+\label{sec:discussion}
+
+The two halves of our results fit together. Extra loops help a tool-using model mainly by getting
+the plan right: which quantities to compute, in which order, with which operation. A plan is
+written early in the dialogue, one call at a time, and it is right or wrong before any tool result
+can reveal it. A router that must decide before the plan is written sees a model that looks the
+same whether it is about to make a planning error or not; a router that waits sees the error, but
+by then the shallow model has committed to it, and continuing at full depth from a wrong prefix
+recovers only about half of what a full-depth run would have achieved. Per-token exits do not
+escape this: they cannot tell which tokens of which requests carry the plan, and in agentic use
+most compute goes into reading the shared context, which every loop must process.
+
+Three practical consequences follow. First, for agents built on looped models, a single
+intermediate depth is a strong default; we found no per-request policy that beats it. Second,
+depth and explicit planning are partly substitutable on short chains, so planning scaffolds may
+recover much of the benefit of depth there at lower cost. Third, evaluations of adaptive depth
+should compare against random mixes of fixed depths at equal compute and count prompt tokens:
+loops per generated token overstate savings in multi-turn use.

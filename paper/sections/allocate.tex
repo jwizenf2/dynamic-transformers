@@ -1,0 +1,60 @@
+% TODO macros: AUC .59--.61 (router_nonlinear report), .60/.72 and 81%/36% (window_hidden.json)
+\section{Can depth be allocated per request?}
+\label{sec:allocate}
+
+A router that knew which requests need four loops would gain \heldOracle{} over the best mix of
+fixed depths on GSM8K at about 0.6 times the compute of four loops, so the headroom is large. We
+test routers that start every request at two loops and escalate to four, deciding from signals the
+two-loop run computes anyway.
+
+\paragraph{Early signals.}
+After the first ${\sim}48$ answer tokens, a router reads per-token signals from loops 1 and 2
+(exit-gate values, entropy, top-2 margin, the change of the hidden state, loop-1/2 disagreement)
+and escalates when its score exceeds a threshold. Developed on MathQA and frozen, a logistic router
+gained \confirmGain{} over the random mix on held-out NESTful (\confirmCI{}; pre-registered,
+not confirmed). The early signals rank the requests that four loops rescue (wrong at two, right at
+four, among two-loop failures) at AUC \rescueSoneN{}--\rescueStwoN{} across seeds.
+
+\paragraph{More data and bigger routers.}
+Interaction terms, an MLP over pooled per-token statistics and a sequence network add little to a
+linear model (AUC .59--.61 at 2,000 problems). The best inputs are the loop-1/2 hidden states:
+an MLP on their mean over the probe tokens reaches \hidAUCSzero{} for seed 0 on 1,520 problems and
+\hidAUCSone{}, \hidAUCStwo{} and \hidAUCOone{} for seeds 1, 2 and Ouro-1.4B
+(pre-registered, replicated). To see whether more labels would help, we labelled 5,510 GSM8K
+training problems at two and four loops (\scaleN{} problems in total). The curve flattens:
+AUC \scaleAUCOneK{}, \scaleAUCTwoK{}, \scaleAUCFourK{} and \scaleAUC{} at 1,000, 2,000, 4,000 and
+${\sim}6{,}400$ training problems, short of the ${\sim}.75$ a router needs to match fixed four loops
+at 0.8 times its cost. Trained only on GSM8K-train and MathQA and applied to GSM8K test, the router
+beats the random two/four mix (\heldGainChord{}, \heldGainChordCI{}) but not the best fixed-depth
+mix (\heldGainHull{}, \heldGainHullCI{}), which at this budget is simply running every request at
+three loops. Its rescue AUC is \scaleRescue{}: it learns which requests the two-loop model will
+fail, not which of those four loops would fix.
+
+\paragraph{The information arrives with the divergence.}
+Letting the router wait helps ranking: on MathQA its AUC rises from .60 after 16 tokens to .72 at
+the end of the two-loop dialogue (Figure~\pending{2}). But the requests it would rescue leave the
+four-loop trajectory at the same rate: 81\% are still on it after 16 tokens, 36\% after 64 and
+almost none after 192. A switch before the two runs diverge reproduces the four-loop dialogue
+exactly; after it, the switched run is a new continuation. We measured those continuations for
+every request at 64 and 128 tokens. Switching at 64 tokens recovers \recoverSzeroN{} (NESTful)
+and \recoverSzeroG{} (GSM8K) of the requests four loops fix for seed 0 and
+\recoverSoneN{}--\recoverStwoG{} for seeds 1 and 2, but a router choosing whom to switch at that
+point loses to the random mix on both benchmarks for every seed (\lateGainSoneN{} to
+\lateGainSoneG{}; pre-registered, replicated). Early decisions are timely but uninformed; late
+decisions are informed but recover only half of the benefit.
+
+\subsection{Per-token exit gates}
+\label{sec:gate}
+
+\citet{popescu2026toolcalling} report that Ouro's exit gate matches four loops with fewer loops
+per token. We ran the gate in our protocol, choosing each generated token's exit loop with Ouro's
+rule at thresholds 0.3--0.8 and computing every loop so that later tokens see full caches. At the
+default threshold 0.5 the gate exits after \gateExitN{} loops per generated token on both
+benchmarks, but a multi-turn dialogue is mostly prompt (\promptShareN{} of tokens on NESTful,
+\promptShareG{} on GSM8K), which must run every loop, so the dialogue costs \gateCostN{} of fixed
+four loops. On GSM8K the gate then matches four loops (\gateVsFourG{}, \gateVsFourCIG{}),
+consistent with the single-turn result; on NESTful it loses \gateVsFourN{} (\gateVsFourCIN{}) and
+falls below the fixed-depth mix (\gateHullN{}, \gateHullCIN{}; pre-registered). At no threshold
+does it beat the mix, and it spends the same depth on two-call and eight-call requests (mean exit
+within 0.05 loops). Per-token exits trim depth uniformly; they do not move it to the requests that
+need it.
