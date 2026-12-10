@@ -14,7 +14,7 @@ averages the cross-entropy of the outputs after each of the four loops, so every
 trained to be usable on its own; the exit gate is left as pretrained. We train three seeds of this
 recipe and one copy on Ouro-1.4B (24 layers). For other families we fine-tune Huginn-0125
 \citep{geiping2025recurrent} and a retrofitted OLMo-2-1B \citep{mcleish2026teaching} with the
-same data, sampling the recurrence count per step as in their pretraining (Appendix~\pending{A}).
+same data, sampling the recurrence count per step as in their pretraining (Appendix~\ref{sec:training}).
 
 \paragraph{Benchmarks.}
 NESTful's math portion \citep{basu2024nestful} has executable functions and gold chains of
@@ -37,7 +37,7 @@ results are returned in a tool turn, and the dialogue continues until a turn has
 eight turns have calls. As in NESTful's scorer, the prediction is the result of the last
 executed call, compared with the gold answer after rounding to the gold's precision. Decoding is
 greedy, at most 256 tokens per turn, with the same prompt, cache handling and stop tokens at every
-depth. An audit of the pipeline (Appendix~\pending{B}) found every gold chain executable, stored
+depth. An audit of the pipeline (Appendix~\ref{sec:audit}) found every gold chain executable, stored
 grades equal to re-grading, and no condition that favours one depth; MathQA golds carry float
 noise that lowers MathQA accuracy by about 1.4 points at every depth.
 

@@ -1,0 +1,83 @@
+% TODO macros: MathQA audit counts (make_mathqa_clean_val.py output), .489/.346
+\section{Data audit}
+\label{sec:audit}
+
+\paragraph{MathQA leakage.}
+NESTful's math portion is built from the MathQA test split \citep{amini2019mathqa}; work that trains
+on MathQA-train and tunes on MathQA-validation inherits a leak we found in validation itself. After
+our task construction, 1,001 of 1,293 validation problems are an exact copy, a near-duplicate
+(number-masked template similarity $\ge$ .3) or the same computation as a training problem. In one
+evaluation slice our model scored .489 at four loops on these and .346 on the clean ones. We
+therefore develop on the 292 clean validation problems plus 239 test problems not in NESTful
+(531 in total) and release the clean splits.
+
+\paragraph{Benchmark audit.}
+Before the final analyses we audited the evaluation pipeline on all 2,292 test requests. Every gold
+chain executes to its gold answer; re-grading the stored answers reproduces every stored grade; the
+prompt, caches, decoding and limits are identical at every depth, and the turn and token limits are
+hit slightly more often at two loops than at four. No test question overlaps the fine-tuning data
+(maximum number-masked template similarity below .4 for NESTful and GSM8K). Three issues remain and
+do not change any comparison between depths: MathQA golds stored as executed floats carry noise
+that rejects a few exact answers (about 1.4 points at every depth); NESTful's scorer rounds to the
+gold's precision and so accepts a few approximate answers (10 of 1,200 at two loops, 16 at four),
+with the set of requests that four loops fix essentially unchanged under strict grading; and
+NESTful's \texttt{sqrt} and \texttt{log} tools return integers, which makes two MathQA golds wrong.
+
+\section{Training details}
+\label{sec:training}
+
+\paragraph{Ouro.}
+LoRA rank 32, $\alpha=64$, no dropout, on the query, key, value, output and MLP projections of every
+layer, shared across loops. Stage 1: Hermes function-calling conversations
+\citep{nousresearch2024hermes} (6,378 training, 708 validation, at most 4,096 tokens), 2 epochs,
+AdamW, learning rate $2\times10^{-5}$ with cosine decay and 3\% warm-up, effective batch 4. Stage 2,
+warm-started from stage 1: one epoch over 8,000 synthetic executed chains (20\% with parallel calls,
+10\% single calls), 8,000 MathQA-train problems converted with NESTful's construction and filtered
+against validation and test, and 3,000 Hermes conversations. The loss is the mean over the four
+loops of each loop's cross-entropy, so every fixed depth is trained; the exit gate is frozen.
+Seeds change the LoRA initialisation and the data order. Ouro-1.4B uses the same recipe.
+
+\paragraph{Huginn and retrofitted OLMo-2.}
+Both use the vendored modeling code of their checkpoints (audited; loaded without remote code),
+LoRA rank 32 on the prelude, recurrent block, coda and adapter, the stage-2 data mix (6,000
+conversations, at most 2,048 tokens) and 1,500 optimizer steps. The recurrence count is drawn per
+step from the checkpoint's own training distribution (mean 32 for Huginn, 16 for the retrofit) with
+gradients through the last 4 (Huginn) or 8 (retrofit) recurrences.
+
+\section{Error categories}
+\label{sec:errors}
+
+We replay the two-loop dialogue of each request against the gold chain, executing calls in order,
+and assign the first applicable category: \emph{format} (a turn's calls cannot be parsed),
+\emph{execution error} (a call fails), \emph{wrong operation} (a call computes a gold intermediate
+quantity's position with a different function), \emph{wrong plan} (the set or order of computed
+quantities departs from the gold chain), \emph{invented value} (an argument is neither a number in
+the question nor an earlier result), \emph{argument order} (the right function and values with
+arguments swapped), \emph{stopped early} (the dialogue ends with a correct prefix), \emph{unfinished}
+(the turn limit is reached). Formulation errors are wrong plan and wrong operation.
+
+\section{Plan ablation by chain length}
+\label{sec:planlength}
+\input{tables/planlength}
+
+Table~\ref{tab:planlength} splits the plan ablation by gold chain length. On chains of 2--5 calls,
+which are most requests, giving the plan removes almost all of the benefit of depth in every run.
+On 9+-call NESTful chains the gain from depth is as large or larger with the plan than without
+it: two loops cannot execute a long plan even when it is given, so there depth buys execution.
+
+\section{Other looped families}
+\label{sec:families}
+
+\paragraph{Huginn-0125.} NESTful [0, 480) accuracy at 4, 8, 32 and 64 recurrences: \accHugNFour{},
+\accHugNEight{}, \accHugNThirtyTwo{}, \accHugNSixtyFour{}; with the plan given at 8 and 32:
+\planHugNEight{} and \planHugNThirtyTwo{}. Of the requests fixed from 8 to 32 recurrences,
+\formShareHugN{} were formulation errors at 8; 64 minus 32 recurrences \sixMinusFourHugN{}. The
+chain-length and plan comparisons are reversed or null (\compoundHugN{}, \planGainHugN{}), at an
+accuracy floor.
+
+\paragraph{Retrofitted OLMo-2-1B.} Accuracy at 2, 4, 8, 16 and 32 recurrences on NESTful [0, 240):
+\retroNTwo{}, \retroNFour{}, \retroNEight{}, \retroNSixteen{}, \retroNThirtyTwo{}; on the first 240
+GSM8K problems: \retroGTwo{}, \retroGFour{}, \retroGEight{}, \retroGSixteen{}, \retroGThirtyTwo{}.
+The pre-registered criterion for a full evaluation (a significant gain from 4 to 16 recurrences
+with at least 12 such fixes) failed on both. Exploratory: of the requests fixed from 2 to 8
+recurrences, most were formulation errors at 2 (NESTful 31 of 36, GSM8K 34 of 43).

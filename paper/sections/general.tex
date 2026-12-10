@@ -1,4 +1,4 @@
-% TODO macros: BFCL AUCs (bfcl_router), retrofit .15--.23 (router_smoke/retrofit-chain_*)
+% TODO macros: BFCL AUCs (bfcl_router)
 \section{How general are these findings?}
 \label{sec:general}
 \input{tables/replication}
@@ -18,9 +18,9 @@ Huginn-0125 \citep{geiping2025recurrent}, fine-tuned with the same data, reaches
 from 8 to 32 recurrences are again formulation errors (\formShareHugN{}), the need is stable, and
 accuracy does not collapse at 64 (\sixMinusFourHugN{}); the analyses that compare gains across
 conditions sit at its accuracy floor. A retrofitted OLMo-2-1B \citep{mcleish2026teaching}
-reaches .15--.23 but spends its depth benefit by 4--8 recurrences, well below its training mean of
+reaches \retroNEight{} on NESTful and \retroGEight{} on GSM8K at 8 recurrences but spends its depth benefit by 4--8 recurrences, well below its training mean of
 16, and failed our pre-registered criterion for a full evaluation; in an exploratory comparison its
-2-to-8 fixes are also mostly formulation errors (Appendix~\pending{E}).
+2-to-8 fixes are also mostly formulation errors (Appendix~\ref{sec:families}).
 
 \paragraph{Single-turn tool calls.}
 On BFCL, where a request is one turn with one or a few independent calls, early signals detect

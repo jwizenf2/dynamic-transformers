@@ -17,7 +17,7 @@ Ouro-1.4B already loses \sixMinusFourOoneG{} at six loops on GSM8K.
 
 \paragraph{Depth fixes formulation.}
 We classify each request that is wrong at two loops and right at four by replaying its two-loop
-dialogue against the gold chain and locating the first divergent call (Appendix~\pending{C}): a
+dialogue against the gold chain and locating the first divergent call (Appendix~\ref{sec:errors}): a
 \emph{wrong plan} (a missing, extra or reordered step), a \emph{wrong operation} (the right step
 with the wrong function), an \emph{invented value} (an argument that is neither in the question
 nor a previous result), an \emph{argument-order} error, stopping early, an unfinished dialogue,
@@ -39,7 +39,7 @@ references). On GSM8K, the two-to-four-loop gain drops by \planGainSzeroG{} (\pl
 the plan, and similarly for the other seeds (\planGainSoneG{}, \planGainStwoG{}). On NESTful the
 aggregate effect depends on the chain-length mix (\planGainSoneN{} to \planGainStwoN{} across
 seeds): on 2--5-call chains the gain falls to about one point with the plan, while on 9+-call chains
-two loops still fail to execute a given plan and depth still helps (Appendix~\pending{D}).
+two loops still fail to execute a given plan and depth still helps (Appendix~\ref{sec:planlength}).
 Depth therefore stands in for planning where execution is easy.
 
 \paragraph{The need for depth is stable.}
