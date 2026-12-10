@@ -1,14 +1,13 @@
-% TODO macros: MathQA audit counts (make_mathqa_clean_val.py output), .489/.346
 \section{Data audit}
 \label{sec:audit}
 
 \paragraph{MathQA leakage.}
 NESTful's math portion is built from the MathQA test split \citep{amini2019mathqa}; work that trains
 on MathQA-train and tunes on MathQA-validation inherits a leak we found in validation itself. After
-our task construction, 1,001 of 1,293 validation problems are an exact copy, a near-duplicate
-(number-masked template similarity $\ge$ .3) or the same computation as a training problem. In one
-evaluation slice our model scored .489 at four loops on these and .346 on the clean ones. We
-therefore develop on the 292 clean validation problems plus 239 test problems not in NESTful
+our task construction, \mqaLeak{} of \mqaVal{} validation problems are an exact copy, a near-duplicate
+(number-masked template similarity $\ge$ .3) or the same computation as a training problem. In an early
+evaluation slice our model scored markedly higher on these than on the clean ones. We
+therefore develop on the \mqaClean{} clean validation problems plus 239 test problems not in NESTful
 (531 in total) and release the clean splits.
 
 \paragraph{Benchmark audit.}

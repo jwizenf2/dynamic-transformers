@@ -45,7 +45,7 @@ was collected. Our findings:
   \item \textbf{Per-token exits do not rescue allocation.} Ouro's exit gate halves the loops per
   generated token (\gateExitN{}), the metric reported by \citet{popescu2026toolcalling}, but in a
   multi-turn dialogue the shared prompt is \promptShareN{}--\promptShareG{} of the tokens, so it
-  saves only 7\% of the compute, gives harder requests no more depth than easy ones, and never
+  saves only \gateSavingN{} of the compute, gives harder requests no more depth than easy ones, and never
   beats the fixed-depth mix (\S\ref{sec:gate}).
   \item \textbf{Robustness and a leakage audit.} The analysis replicates across three training
   seeds, Ouro-1.4B and two benchmarks; Huginn-0125 and a retrofitted OLMo-2 give partial support

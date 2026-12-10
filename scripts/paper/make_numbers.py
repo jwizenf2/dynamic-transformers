@@ -164,6 +164,7 @@ if g is not None:
         q = x["q0.5"]
         put(f"gateAcc{b}", acc(q["accuracy"]))
         put(f"gateCost{b}", f"{q['cost_ratio_vs_fixed4']:.2f}")
+        put(f"gateSaving{b}", f"{100 * (1 - q['cost_ratio_vs_fixed4']):.0f}\\%")
         put(f"gateExit{b}", f"{q['mean_exit_per_generated_token']:.2f}")
         put(f"gateHull{b}", signed(q["gain_vs_hull_1_4"]))
         put(f"gateHullCI{b}", ci(q["ci90_hull"]))
@@ -171,6 +172,47 @@ if g is not None:
         put(f"gateVsFourCI{b}", ci(q["ci90_gate_minus_d4"]))
         for d in ("1", "2", "3", "4"):
             put(f"fixed{b}{DIGITS[d]}", acc(x["fixed"][d]["accuracy"]))
+
+# Decision window (router_window_hidden.py) and nonlinear routers (router_nonlinear.py)
+w = load("router_nonlinear/window_hidden.json")
+if w is not None:
+    W = w["W_window"]
+    for k, name in (
+        ("16", "Sixteen"),
+        ("64", "SixtyFour"),
+        ("192", "OneNinetyTwo"),
+        ("end", "End"),
+    ):
+        put(f"winAUC{name}", acc(W[k]["mlp"]["auc_4_helps"]))
+        put(f"winTimely{name}", f"{100 * W[k]['timely_share_of_helps']:.0f}\\%")
+nl = load("router_nonlinear/report.json")
+if nl is not None:
+    c = nl["curves_auc_4_helps"]
+    put("nlLinear", acc(c["linear"]["full"]["mean"]))
+    put("nlMLP", acc(c["mlp"]["full"]["mean"]))
+    put("nlSeq", acc(c["sequence"]["full"]["mean"]))
+    put("nlInter", acc(c["interactions"]["full"]["mean"]))
+
+# BFCL contrast, seed 0 (bfcl_router.py)
+b = load("bfcl_router/report.json")
+if b is not None:
+    put("bfclAUC", acc(b["2v4"]["auc_helps"]))
+    put("bfclAUCCI", f"{acc(b['2v4']['auc_helps_ci90'][0])}--{acc(b['2v4']['auc_helps_ci90'][1])}")
+    put("bfclRescue", acc(b["2v4"]["rescue_auc_among_failures"]))
+    put("bfclNestfulRef", acc(b["primary"]["nestful_reference"]))
+
+# MathQA leakage audit (make_mathqa_clean_val.py)
+m = load("mathqa_lab/validation_clean_stats.json")
+if m is not None:
+    put("mqaVal", f"{m['validation']:,}")
+    put("mqaClean", f"{m['clean']:,}")
+    put("mqaLeak", f"{m['validation'] - m['clean']:,}")
+
+# Unseen NESTful slice: requests with 6--8 gold calls (P2's long bucket)
+p720 = R / "router_smoke/ouro-chain-depth-v3_nestful720/examples.jsonl"
+if p720.exists():
+    rows720 = [json.loads(x) for x in p720.read_text().split("\n") if x]
+    put("unseenLongN", str(sum(6 <= r["gold_calls"] <= 8 for r in rows720)))
 
 # Retrofitted OLMo-2 pilot (router_smoke rows of huginn_nestful.py), accuracy by recurrences
 for bench, b in (("nestful", "N"), ("gsm8k", "G")):

@@ -13,7 +13,7 @@ request. Routers reading the model's own early loops, from logistic regression t
 hidden states trained on \scaleN{} problems, never beat running every request at a fixed
 intermediate depth on held-out data; the signal they need appears only once the shallow and deep
 runs have already diverged, and switching depth at that point recovers about half of the benefit.
-Ouro's per-token exit gate halves the loops per generated token but saves only 7\% of compute in
+Ouro's per-token exit gate halves the loops per generated token but saves only \gateSavingN{} of compute in
 multi-turn dialogues and does not give harder requests more depth. The findings replicate across
 three training seeds, two model sizes and both benchmarks, with partial support from two other
 looped families.

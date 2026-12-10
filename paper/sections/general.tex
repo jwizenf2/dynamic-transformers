@@ -1,4 +1,3 @@
-% TODO macros: BFCL AUCs (bfcl_router)
 \section{How general are these findings?}
 \label{sec:general}
 \input{tables/replication}
@@ -24,5 +23,6 @@ reaches \retroNEight{} on NESTful and \retroGEight{} on GSM8K at 8 recurrences b
 
 \paragraph{Single-turn tool calls.}
 On BFCL, where a request is one turn with one or a few independent calls, early signals detect
-two-loop failures better than on NESTful (AUC .67--.79 vs .56--.64) but still do not identify which
-failures four loops rescue (.63--.67), consistent with the multi-step results.
+two-loop failures better than on NESTful (seed 0: AUC \bfclAUC{}, 90\% interval \bfclAUCCI{}, vs
+\bfclNestfulRef{}; pre-registered, supported on all three seeds) but still do not identify which
+failures four loops rescue (\bfclRescue{}), consistent with the multi-step results.
