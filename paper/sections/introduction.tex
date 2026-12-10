@@ -1,6 +1,8 @@
 \section{Introduction}
 \label{sec:intro}
 
+\input{tables/overview}
+
 A looped (or recurrent-depth) language model applies a shared block of layers several times per
 token instead of stacking distinct layers
 \citep{dehghani2019universal,geiping2025recurrent,zhu2025ouro}. The loop count becomes an
@@ -12,46 +14,46 @@ converted into looped ones \citep{mcleish2026teaching}. For tool use,
 single-turn benchmarks, and that Ouro's exit gate keeps most of the accuracy with fewer loops per
 token.
 
-That result raises two questions it does not answer. First, \emph{what} do the extra loops buy a
-tool-using model: do they fix the reasoning about which calls to make, or the mechanics of making
-them? Second, can the dial be set per request, so that only the requests that need depth pay for
-it? Agents seem a natural fit for adaptive depth, since their requests range from one call to
-long chains of dependent calls. If the requests that benefit from depth could be identified,
-a looped model could match its full-depth accuracy at a fraction of the compute.
+That result leaves two questions open. First, \emph{what} do the extra loops buy a tool-using
+model: better reasoning about which calls to make, or better mechanics of making them? Second, can
+the dial be set per request, so that only the requests that need depth pay for it? Agents seem a
+natural fit for adaptive depth, since their requests range from one call to long chains of
+dependent calls. If the requests that need depth could be identified, a looped model could keep
+its full-depth accuracy at a fraction of the compute.
 
-We study both questions on multi-step tool use in a multi-turn protocol: the model emits calls,
-every call is executed, its result is returned, and the dialogue continues until the model stops;
-the final result is checked exactly. We fine-tune Ouro-2.6B for chained calls and evaluate on the
-math portion of NESTful \citep{basu2024nestful} and on GSM8K \citep{cobbe2021training} converted to
-the same tool format. Every policy is compared with fixed depths and with random mixes of fixed
-depths at equal compute, and the confirmatory tests were written down before the data they use
-was collected. Our findings:
+We study both questions in a multi-turn protocol: the model emits calls, every call is executed,
+its result is returned, and the dialogue continues until the model stops; the final result is
+checked exactly. We fine-tune Ouro-2.6B for chained calls and evaluate on the math portion of
+NESTful \citep{basu2024nestful} and on GSM8K \citep{cobbe2021training} converted to the same tools.
+Every policy is compared with what one gets by randomly mixing fixed depths at the same compute,
+and every confirmatory test was written down before its data were collected.
+Figure~\ref{fig:overview} summarises the findings:
 
 \begin{itemize}
-  \item \textbf{Depth fixes formulation.} From two to four loops, accuracy rises from
-  \fixedNTwo{} to \fixedNFour{} on NESTful and from \fixedGTwo{} to \fixedGFour{} on GSM8K. Of the
-  requests four loops fix, \formShareSoneN{}--\formShareSzeroN{} were formulation errors at two
-  loops (a wrong plan or operation), across three training seeds, two model sizes and both
-  benchmarks. The gain grows with chain length, and on short chains it mostly disappears when the
-  plan is given in the prompt (\S\ref{sec:buys}).
-  \item \textbf{The need for depth is a stable property of the request, but it cannot be
-  allocated in time.} The requests four loops fix are also fixed at six loops (\stableSoneD{}--%
-  \stableStwoD{} on NESTful), so the need is real rather than noise. Yet routers that read the
-  model's own early loops, from logistic regression to networks on hidden states trained on
-  \scaleN{} problems, do not beat running every request at a fixed intermediate depth on held-out
-  data. Their accuracy improves the longer they wait, because the information arrives with the
-  divergence of the shallow and deep runs; by then a switch to full depth recovers only about half
-  of the benefit (\S\ref{sec:allocate}).
-  \item \textbf{Per-token exits do not rescue allocation.} Ouro's exit gate halves the loops per
-  generated token (\gateExitN{}), the metric reported by \citet{popescu2026toolcalling}, but in a
-  multi-turn dialogue the shared prompt is \promptShareN{}--\promptShareG{} of the tokens, so it
-  saves only \gateSavingN{} of the compute, gives harder requests no more depth than easy ones, and never
-  beats the fixed-depth mix (\S\ref{sec:gate}).
-  \item \textbf{Robustness and a leakage audit.} The analysis replicates across three training
-  seeds, Ouro-1.4B and two benchmarks; Huginn-0125 and a retrofitted OLMo-2 give partial support
-  (\S\ref{sec:general}). We also find that most MathQA validation problems have near-duplicates in
-  its training split, which inflates results for work that trains on MathQA, and release clean
-  splits.
+  \item \textbf{Extra loops fix the plan.} From two to four loops, accuracy rises from
+  \fixedNTwo{} to \fixedNFour{} on NESTful and from \fixedGTwo{} to \fixedGFour{} on GSM8K. A
+  two-loop model rarely writes a malformed call or invents an argument; it fails by choosing the
+  wrong quantities to compute or the wrong operation, which we call a \emph{formulation} error.
+  These are the errors four loops fix: \formShareSoneN{}--\formShareSzeroN{} of the fixed requests
+  across seeds, model sizes and benchmarks. The gain grows with chain length, and on short chains
+  it mostly disappears when the plan is given in the prompt (\S\ref{sec:buys}).
+  \item \textbf{The need for depth is stable but shows up too late to route.} Most requests that four
+  loops fix are still right at six loops, so the need is a property of the request, not noise. Yet
+  no router that reads the model's own early loops beats a fixed intermediate depth on held-out
+  data. The two-loop and four-loop runs produce the same tokens until they first disagree, and
+  the router only becomes informative once they have: by then the shallow run has committed to a
+  different plan, and switching to four loops recovers about half of the benefit
+  (\S\ref{sec:allocate}).
+  \item \textbf{Per-token exits do not target depth either.} Ouro's exit gate halves the loops per
+  generated token, the metric reported by \citet{popescu2026toolcalling}. But in a multi-turn
+  dialogue the prompt and tool results are \promptShareN{}--\promptShareG{} of the tokens and must
+  run every loop, so the gate saves only \gateSavingN{} of compute, and it gives hard requests no
+  more depth than easy ones (\S\ref{sec:gate}).
+  \item \textbf{Robustness and a leakage audit.} The main findings hold on at least two of three
+  training seeds on both benchmarks; Ouro-1.4B, Huginn-0125 and a retrofitted OLMo-2 give partial
+  support (\S\ref{sec:general}). We also find that most MathQA validation problems have
+  near-duplicates in its training split, which inflates results for work that trains on MathQA,
+  and release clean splits.
 \end{itemize}
 
 Taken together, the results describe a specific limit of adaptive depth for agents: depth helps

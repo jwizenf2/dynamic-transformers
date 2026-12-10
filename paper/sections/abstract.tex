@@ -1,20 +1,19 @@
 \begin{abstract}
-Looped language models run a shared stack of layers several times per token, so one checkpoint
-can trade compute for accuracy. Recent work shows that more loops improve compositional tool
-calling. We ask what the extra loops buy and whether they can be spent only where needed. On
-multi-turn tool use with every call executed (NESTful and GSM8K as tool chains), a fine-tuned
-Ouro-2.6B gains 12--19 points from two to four loops (\fixedNTwo{} to \fixedNFour{} on NESTful,
-\fixedGTwo{} to \fixedGFour{} on GSM8K), and the requests that depth fixes were mostly
-formulation errors at two loops, a wrong plan or operation rather than a wrong argument
-(\formShareSoneN{}--\formShareSzeroN{} of fixes across seeds, sizes and benchmarks). The gain
-grows with chain length, mostly disappears once the plan is given on short chains, and the set
-of requests that need depth is stable across deeper runs. Yet this need cannot be allocated per
-request. Routers reading the model's own early loops, from logistic regression to networks on
-hidden states trained on \scaleN{} problems, never beat running every request at a fixed
-intermediate depth on held-out data; the signal they need appears only once the shallow and deep
-runs have already diverged, and switching depth at that point recovers about half of the benefit.
-Ouro's per-token exit gate halves the loops per generated token but saves only \gateSavingN{} of compute in
-multi-turn dialogues and does not give harder requests more depth. The findings replicate across
-three training seeds, two model sizes and both benchmarks, with partial support from two other
-looped families.
+Looped language models apply a shared block of layers several times per token, so one checkpoint
+can trade compute for accuracy. We ask what the extra loops buy a tool-using model, and whether
+they can be spent only on the requests that need them. We fine-tune Ouro-2.6B for multi-turn tool
+use in which every call is executed, and evaluate on NESTful and on GSM8K converted to tool
+chains. Going from two to four loops adds 12--19 points across seeds. Two-loop failures are mostly
+\emph{formulation} errors, a wrong plan or a wrong operation rather than a malformed call, and these
+are the errors that four loops fix (\formShareSoneN{}--\formShareSzeroN{} of fixes). With the plan
+stated in the prompt, two loops nearly match four on short chains. Which requests need depth is
+stable across runs, yet we could not route depth to them: on held-out data, no router that reads
+the model's own early loops, up to networks on hidden states trained on \scaleN{} problems, beats
+running every request at one fixed intermediate depth. The signal that a request needs depth
+appears only after the shallow run has started writing a different plan, and switching to full
+depth at that point recovers about half of the benefit. Ouro's per-token exit gate halves the loops
+per generated token, but prompts dominate multi-turn compute, so it saves only \gateSavingN{} and
+gives hard requests no more depth than easy ones. The main findings hold on at least two of three
+training seeds on both benchmarks, with partial support from a smaller model and two other looped
+families.
 \end{abstract}

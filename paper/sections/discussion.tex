@@ -1,19 +1,32 @@
 \section{Discussion}
 \label{sec:discussion}
 
+\paragraph{Why depth helps and why it is hard to route.}
 The two halves of our results fit together. Extra loops help a tool-using model mainly by getting
-the plan right: which quantities to compute, in which order, with which operation. A plan is
+the plan right: which quantities to compute, in which order, with which operation. The plan is
 written early in the dialogue, one call at a time, and it is right or wrong before any tool result
-can reveal it. A router that must decide before the plan is written sees a model that looks the
-same whether it is about to make a planning error or not; a router that waits sees the error, but
-by then the shallow model has committed to it, and continuing at full depth from a wrong prefix
+can reveal it. A router that decides before the plan is written sees a model that looks the same
+whether it is about to make a planning error or not. A router that waits sees the error, but by
+then the shallow model has committed to it, and continuing at full depth from a wrong prefix
 recovers only about half of what a full-depth run would have achieved. Per-token exits do not
 escape this: they cannot tell which tokens of which requests carry the plan, and in agentic use
 most compute goes into reading the shared context, which every loop must process.
 
-Three practical consequences follow. First, for agents built on looped models, a single
-intermediate depth is a strong default; we found no per-request policy that beats it. Second,
-depth and explicit planning are partly substitutable on short chains, so planning scaffolds may
-recover much of the benefit of depth there at lower cost. Third, evaluations of adaptive depth
-should compare against random mixes of fixed depths at equal compute and count prompt tokens:
-loops per generated token overstate savings in multi-turn use.
+\paragraph{What could still work.}
+Our negative result is about routing from the model's own early computation. Three routes remain
+open. A router could restart rather than switch: finish the two-loop dialogue, detect failure
+(which early signals do reasonably well) and rerun at four loops from scratch. Every escalated request then pays
+for a full two-loop dialogue first, and two-loop failures are common, so a restart trades compute
+for accuracy rather than saving it. Second, depth could be allocated by an outside signal, such as a verifier of proposed
+calls or a cheap planner. Third, serving systems that batch depth continuously \citep{schwethelm2026depth}
+turn a gate's nominal savings into real ones; this makes per-token exits cheaper, but our results
+suggest the gate would still spend depth uniformly across requests.
+
+\paragraph{Practical consequences.}
+For agents built on looped models, a single intermediate depth is a strong default; we found no
+per-request policy that beats it. Depth and an explicit plan are partly substitutable on short
+chains: two loops given the plan beat four loops without it by a wide margin, so planning
+scaffolds \citep{wang2023planandsolve,xu2023rewoo,kim2024llmcompiler} may buy much of the benefit
+of depth at lower cost. Finally, evaluations of adaptive depth should compare against random mixes
+of fixed depths at equal compute and count prompt tokens: loops per generated token overstate
+savings in multi-turn use.

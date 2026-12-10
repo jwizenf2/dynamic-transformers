@@ -2,21 +2,30 @@
 
 \paragraph{Models.} The full analysis uses one looped family (Ouro, 1.4B and 2.6B), fine-tuned by
 us with one recipe. Huginn-0125 and a retrofitted OLMo-2 give only partial support: both are weak
-on our benchmarks after fine-tuning, so analyses that compare gains across conditions sit near
-their accuracy floor. Ouro's exit gate was used as pretrained; a gate trained on our data might
-behave differently.
+on our benchmarks after fine-tuning, so analyses that compare gains across conditions have little
+power for them. Ouro's exit gate was used as pretrained; a gate trained on our data might behave
+differently.
 
 \paragraph{Tasks.} All multi-step benchmarks are arithmetic tool chains (NESTful's math portion
 and GSM8K converted to the same tools); NESTful's other domains have no executable functions.
-BFCL is single-turn. Whether formulation dominates depth's benefit for other tools is untested.
+BFCL is single-turn. Whether formulation dominates depth's benefit for other tools, or in
+interactive agent benchmarks with users and state \citep{yao2024taubench}, is untested.
 
 \paragraph{Measurement.} Decoding is greedy, so per-request outcomes carry decoding noise; we
 mitigate this with stability checks at deeper loops and cross-seed replication. Compute is counted
 in loop-tokens rather than measured latency, and prefix caching of shared system prompts is not
-credited; both would change absolute savings but not the comparisons at equal compute. NESTful's
-scorer accepts answers within rounding of the gold, which credits a few approximate answers;
-strict grading leaves the sets of requests that depth fixes essentially unchanged.
+credited; both would change absolute savings but not the comparisons at equal compute. The exit
+gate's savings are accounted rather than realised. NESTful's scorer accepts answers within
+rounding of the gold, which credits a few approximate answers; strict grading leaves the sets of
+requests that depth fixes essentially unchanged. The error categories are assigned in a fixed
+order to the first divergent call, so a request with several errors counts once.
 
-\paragraph{Routers.} We tested routers on signals from loops 1--2 and on hidden states, up to
-8,041 labelled problems. Routers with access to external models, retrieval or verification of
-proposed calls were out of scope.
+\paragraph{Routers.} We tested routers on signals from loops 1--2 and on hidden states, with up
+to \scaleN{} labelled problems, and switches at 64 and 128 tokens. Routers with access to external
+models, retrieval or verification of proposed calls, and restart cascades that rerun failed
+dialogues, were out of scope. Our claim is that the model's own early computation does not reveal
+which requests need depth in time, not that no allocation is possible.
+
+\paragraph{Statistics.} We report many pre-registered tests at 90\% confidence without a
+multiplicity correction; we rely on replication across seeds and benchmarks instead, and a few
+individual outcomes (Table~\ref{tab:replication}) should be read with this in mind.

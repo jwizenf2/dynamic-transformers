@@ -50,8 +50,7 @@ draft tokens at few loops and verify them at full depth without changing the out
 3$\times$ faster batch-size-1 decoding on Ouro-2.6B \citep{cho2026loopspec}, with related
 schemes in \citet{ha2026wavefront}, \citet{li2026das} and \citet{liu2026loopahead}. These methods
 reduce latency at a fixed depth and leave the output unchanged; they do not decide the depth.
-They are complementary to ours, and their observation that one-loop drafts usually match the
-four-loop output agrees with our finding that loops disagree mainly on decision tokens.
+They are complementary to ours.
 Cross-loop distillation instead trains shallow loops to imitate the deepest one
 \citep{wang2026loopopd}.
 

@@ -3,26 +3,31 @@
 \input{tables/replication}
 
 \paragraph{Seeds, model size and benchmarks.}
-Table~\ref{tab:replication} lists each pre-registered prediction for three training seeds on NESTful and
-GSM8K, Ouro-1.4B and the unseen NESTful slice. Formulation, compounding, the plan ablation and
-the rescue limit hold on at least two of three seeds on both benchmarks; on GSM8K all five hold on
-all three seeds. Ouro-1.4B supports formulation (\formShareOoneN{}, \formShareOoneG{}) and
-compounding on both benchmarks and the plan ablation on GSM8K (\planGainOoneG{}), but its depth
-range is shorter: on GSM8K only \stableOoneG{} of its four-loop fixes survive at six loops, where it
-loses \sixMinusFourOoneG{}.
+We formulated the predictions on seed 0 and NESTful [0, 720) and tested them on two new training
+seeds, Ouro-1.4B, GSM8K and the unseen NESTful slice (Table~\ref{tab:replication}). The four main
+claims (depth fixes formulation, longer chains gain more, the plan shrinks the gain, and early
+signals do not identify the requests four loops rescue) hold on at least two of three seeds on
+both benchmarks, and on every seed on GSM8K. Ouro-1.4B supports formulation
+(\formShareOoneN{} on NESTful, \formShareOoneG{} on GSM8K) and longer chains gaining more on both
+benchmarks, and the plan ablation on GSM8K (\planGainOoneG{}). Its useful depth range is shorter:
+on GSM8K it loses \sixMinusFourOoneG{} at six loops, and only \stableOoneG{} of its four-loop fixes
+are still right there.
 
 \paragraph{Other looped families.}
-Huginn-0125 \citep{geiping2025recurrent}, fine-tuned with the same data, reaches only
-\accHugNThirtyTwo{} on NESTful at 32 recurrences (\accHugNEight{} at 8), but the requests it fixes
-from 8 to 32 recurrences are again formulation errors (\formShareHugN{}), the need is stable, and
-accuracy does not collapse at 64 (\sixMinusFourHugN{}); the analyses that compare gains across
-conditions sit at its accuracy floor. A retrofitted OLMo-2-1B \citep{mcleish2026teaching}
-reaches \retroNEight{} on NESTful and \retroGEight{} on GSM8K at 8 recurrences but spends its depth benefit by 4--8 recurrences, well below its training mean of
-16, and failed our pre-registered criterion for a full evaluation; in an exploratory comparison its
-2-to-8 fixes are also mostly formulation errors (Appendix~\ref{sec:families}).
+Huginn-0125 \citep{geiping2025recurrent}, fine-tuned with the same data, is much weaker on our
+tasks: \accHugNEight{} on NESTful at 8 recurrences and \accHugNThirtyTwo{} at 32. The requests it
+fixes from 8 to 32 recurrences were again mostly formulation errors (\formShareHugN{}),
+\stableHugN{} of them are still right at 64, and accuracy does not collapse at 64
+(\sixMinusFourHugN{}). Comparisons of gains between conditions (by chain length, with the plan)
+are null or reversed, but with so few requests solved they have little power. A retrofitted
+OLMo-2-1B \citep{mcleish2026teaching} reaches \retroNEight{} on NESTful and \retroGEight{} on GSM8K
+at 8 recurrences and gains nothing beyond 8, well below its training mean of 16; it failed our
+pre-registered criterion for a full evaluation. In an exploratory comparison its 2-to-8 fixes are
+also mostly formulation errors (Appendix~\ref{sec:families}).
 
 \paragraph{Single-turn tool calls.}
 On BFCL, where a request is one turn with one or a few independent calls, early signals detect
-two-loop failures better than on NESTful (seed 0: AUC \bfclAUC{}, 90\% interval \bfclAUCCI{}, vs
-\bfclNestfulRef{}; pre-registered, supported on all three seeds) but still do not identify which
-failures four loops rescue (\bfclRescue{}), consistent with the multi-step results.
+two-loop failures better than on NESTful (seed 0: help AUC \bfclAUC{}, interval \bfclAUCCI{}, vs
+\bfclNestfulRef{}; pre-registered as P6, supported on all three seeds), but they still do not
+identify which failures four loops rescue (rescue AUC \bfclRescue{}). Short horizons make failure
+easier to see, not depth's benefit.

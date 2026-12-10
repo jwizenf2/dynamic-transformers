@@ -19,8 +19,9 @@ hit slightly more often at two loops than at four. No test question overlaps the
 do not change any comparison between depths: MathQA golds stored as executed floats carry noise
 that rejects a few exact answers (about 1.4 points at every depth); NESTful's scorer rounds to the
 gold's precision and so accepts a few approximate answers (10 of 1,200 at two loops, 16 at four),
-with the set of requests that four loops fix essentially unchanged under strict grading; and
-NESTful's \texttt{sqrt} and \texttt{log} tools return integers, which makes two MathQA golds wrong.
+with the set of requests that four loops fix essentially unchanged under strict grading; two
+MathQA golds are wrong, one because NESTful's \texttt{sqrt} and \texttt{log} tools return integers
+and one at the source.
 
 \section{Training details}
 \label{sec:training}
@@ -40,8 +41,8 @@ Seeds change the LoRA initialisation and the data order. Ouro-1.4B uses the same
 Both use the vendored modeling code of their checkpoints (audited; loaded without remote code),
 LoRA rank 32 on the prelude, recurrent block, coda and adapter, the stage-2 data mix (6,000
 conversations, at most 2,048 tokens) and 1,500 optimizer steps. The recurrence count is drawn per
-step from the checkpoint's own training distribution (mean 32 for Huginn, 16 for the retrofit) with
-gradients through the last 4 (Huginn) or 8 (retrofit) recurrences.
+step from a log-normal Poisson distribution with mean 16 (the retrofit's pretraining mean; half of
+Huginn's, to fit memory), with gradients through the last 4 (Huginn) or 8 (retrofit) recurrences.
 
 \section{Error categories}
 \label{sec:errors}
@@ -60,9 +61,10 @@ arguments swapped), \emph{stopped early} (the dialogue ends with a correct prefi
 \input{tables/planlength}
 
 Table~\ref{tab:planlength} splits the plan ablation by gold chain length. On chains of 2--5 calls,
-which are most requests, giving the plan removes almost all of the benefit of depth in every run.
-On 9+-call NESTful chains the gain from depth is as large or larger with the plan than without
-it: two loops cannot execute a long plan even when it is given, so there depth buys execution.
+which are most requests, giving the plan removes most of the benefit of depth: almost all of it for
+the Ouro-2.6B seeds, about half for Ouro-1.4B on NESTful. On 9+-call NESTful chains the gain from
+depth is as large or larger with the plan than without it for the three Ouro-2.6B seeds: two loops
+cannot execute a long plan even when it is given, so there depth buys execution as well.
 
 \section{Other looped families}
 \label{sec:families}

@@ -4,7 +4,7 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccccc}
 \toprule
-Prediction & N s0 & N s1 & N s2 & N Ouro-1.4B & N s0u & G s0 & G s1 & G s2 & G Ouro-1.4B \\
+Prediction & N s0$^\dagger$ & N s1 & N s2 & N Ouro-1.4B & N s0u & G s0 & G s1 & G s2 & G Ouro-1.4B \\
 \midrule
 P1 formulation share & .957\,\checkmark & .831\,\checkmark & .846\,\checkmark & .837\,\checkmark & .871\,\checkmark & .916\,\checkmark & .920\,\checkmark & .886\,\checkmark & .866\,\checkmark \\
 P2 gain 6--8 minus 2--3 calls & +.119\,\checkmark & +.091\,\checkmark & +.099\,\checkmark & +.107\,\checkmark & +.100\,$\times$ & +.254\,\checkmark & +.320\,\checkmark & +.178\,\checkmark & +.125\,\checkmark \\
@@ -14,6 +14,6 @@ P5 rescue AUC ($\le$ .72) & .663\,\checkmark & .605\,\checkmark & .731\,$\times$
 P7 6 minus 4 loops & $-$.008\,\checkmark & -- & -- & -- & -- & -- & +.004\,\checkmark & +.009\,\checkmark & $-$.113\,$\times$ \\
 \bottomrule
 \end{tabular}}
-\caption{Pre-registered predictions and their outcomes (\checkmark{} supported by the rule fixed in advance, $\times$ not supported). Differences are paired; P2 and P3 also require the 90\% interval to exclude 0, P4 a share $\ge$ .6, P7 an interval containing or above 0. --: not run.}
+\caption{Pre-registered predictions and their outcomes (\checkmark{} supported by the rule fixed in advance, $\times$ not supported). P1: depth fixes formulation (\S\ref{sec:buys}); P2: longer chains gain more; P3: the plan shrinks the gain; P4: the need for depth is stable; P5: early signals do not identify the requests four loops rescue (\S\ref{sec:allocate}); P6 (single-turn BFCL) is reported in \S\ref{sec:general}; P7: no collapse beyond the trained depth. Differences are paired; P2 and P3 also require the 90\% interval to exclude 0, P4 a share $\ge$ .6, P7 a 90\% lower bound above $-$.03. $^\dagger$Development set on which P1--P5 were formulated, shown for reference; P7 was registered for Ouro-1.4B, so its Ouro-2.6B cells are post hoc. --: not run.}
 \label{tab:replication}
 \end{table*}

@@ -1,63 +1,78 @@
-\section{Can depth be allocated per request?}
+\section{The need for depth shows up too late to route}
 \label{sec:allocate}
 \input{tables/policies}
 \input{tables/window}
 
-A router that knew which requests need four loops would gain \heldOracle{} over the best mix of
-fixed depths on GSM8K at about 0.6 times the compute of four loops, so the headroom is large. We
-test routers that start every request at two loops and escalate to four, deciding from signals the
-two-loop run computes anyway. Table~\ref{tab:policies} summarises every policy we tested on
-held-out requests.
+Only a minority of requests need four loops, so the headroom for allocation is large: a router
+that knew which requests four loops fix would beat the best fixed-depth mix by \heldOracle{} on
+GSM8K at about 0.6 times the cost of four loops (Figure~\ref{fig:overview}c, star). We test routers
+that start every request at two loops and escalate it to four, deciding from signals the two-loop
+run computes anyway. Table~\ref{tab:policies} lists every policy we tested on held-out requests;
+none beats the fixed-depth mix.
 
-\paragraph{Early signals.}
-After the first ${\sim}48$ answer tokens, a router reads per-token signals from loops 1 and 2
-(exit-gate values, entropy, top-2 margin, the change of the hidden state, loop-1/2 disagreement)
-and escalates when its score exceeds a threshold. Developed on MathQA and frozen, a logistic router
-gained \confirmGain{} over the random mix on held-out NESTful (\confirmCI{}; pre-registered,
-not confirmed). The early signals rank the requests that four loops rescue (wrong at two, right at
-four, among two-loop failures) at AUC \rescueSoneN{}--\rescueStwoN{} across seeds.
+We score routers with two AUCs. The \emph{help AUC} asks whether the router ranks the requests that
+four loops fix (wrong at two, right at four) above all others. The \emph{rescue AUC} asks the
+harder question a router must answer to save compute: among the requests two loops get wrong,
+does it rank those that four loops fix above those that four loops also fail?
 
-\paragraph{More data and bigger routers.}
-Interaction terms, an MLP over pooled per-token statistics and a sequence network add little to a
-linear model (AUC \nlInter{}, \nlMLP{} and \nlSeq{} against \nlLinear{} at ${\sim}2{,}000$
-problems). The best inputs are the loop-1/2 hidden states:
-an MLP on their mean over the probe tokens reaches \hidAUCSzero{} for seed 0 on 1,520 problems and
-\hidAUCSone{}, \hidAUCStwo{} and \hidAUCOone{} for seeds 1, 2 and Ouro-1.4B
-(pre-registered, replicated). To see whether more labels would help, we labelled 5,510 GSM8K
-training problems at two and four loops (\scaleN{} problems in total). The curve flattens:
-AUC \scaleAUCOneK{}, \scaleAUCTwoK{}, \scaleAUCFourK{} and \scaleAUC{} at 1,000, 2,000, 4,000 and
-${\sim}6{,}400$ training problems, short of the ${\sim}.75$ a router needs to match fixed four loops
-at 0.8 times its cost. Trained only on GSM8K-train and MathQA and applied to GSM8K test, the router
-beats the random two/four mix (\heldGainChord{}, \heldGainChordCI{}) but not the best fixed-depth
-mix (\heldGainHull{}, \heldGainHullCI{}), which at this budget is simply running every request at
-three loops. Its rescue AUC is \scaleRescue{}: it learns which requests the two-loop model will
-fail, not which of those four loops would fix.
+\paragraph{Early signals do not identify the requests that need depth.}
+After the first ${\sim}48$ generated tokens, a router reads per-token signals from loops 1 and 2
+(exit-gate values, entropy, top-2 margin, the change of the hidden state between loops, and
+whether loops 1 and 2 predict the same token) and escalates when its score exceeds a threshold. A
+logistic router fitted on MathQA and then frozen gained only \confirmGain{} over the random mix on
+held-out NESTful (90\% interval \confirmCI{}), so the pre-registered prediction that it would beat
+the mix was not confirmed. Its rescue AUC is \rescueSoneN{}--\rescueStwoN{} across seeds
+(Table~\ref{tab:replication}, P5).
 
-\paragraph{The information arrives with the divergence.}
-Letting the router wait helps ranking: on MathQA its AUC rises from \winAUCSixteen{} after 16 tokens to \winAUCEnd{}
-at the end of the two-loop dialogue (Figure~\ref{fig:window}). But the requests it would rescue leave the
-four-loop trajectory at the same rate: \winTimelySixteen{} are still on it after 16 tokens, \winTimelySixtyFour{} after 64 and
-\winTimelyOneNinetyTwo{} after 192. A switch before the two runs diverge reproduces the four-loop dialogue
-exactly; after it, the switched run is a new continuation. We measured those continuations for
-every request at 64 and 128 tokens. Switching at 64 tokens recovers \recoverSzeroN{} (NESTful)
-and \recoverSzeroG{} (GSM8K) of the requests four loops fix for seed 0 and
-\recoverSoneN{}--\recoverStwoG{} for seeds 1 and 2, but a router choosing whom to switch at that
-point loses to the random mix on both benchmarks for every seed (\lateGainSoneN{} to
-\lateGainSoneG{}; pre-registered, replicated). Early decisions are timely but uninformed; late
-decisions are informed but recover only half of the benefit.
+\paragraph{Bigger routers and more labels do not help.}
+Interaction terms, an MLP over pooled per-token statistics and a sequence model add little to a
+linear model (help AUC \nlInter{}, \nlMLP{} and \nlSeq{} against \nlLinear{}, ${\sim}2{,}000$
+problems). The best inputs are the loop-1/2 hidden states: an MLP on their mean over the first 48
+tokens reaches a help AUC of \hidAUCSzero{} for seed 0 on 1,520 problems, and \hidAUCSone{},
+\hidAUCStwo{} and \hidAUCOone{} for seeds 1, 2 and Ouro-1.4B (pre-registered, replicated). To test
+whether more labels would help, we ran 5,510 GSM8K training problems at two and four loops
+(\scaleN{} labelled problems in total). The learning curve flattens: help AUC \scaleAUCOneK{},
+\scaleAUCTwoK{}, \scaleAUCFourK{} and \scaleAUC{} at 1,000, 2,000, 4,000 and ${\sim}6{,}400$
+training problems, short of the .72 we had pre-registered as the target. Trained only
+on GSM8K-train and MathQA and applied to GSM8K test, the router beats the random two/four mix
+(\heldGainChord{}, interval \heldGainChordCI{}) but not the best fixed-depth mix, here a mix of
+three and four loops (\heldGainHull{}, interval \heldGainHullCI{}). Its rescue AUC is
+\scaleRescue{}: it learns which requests two loops will fail, not which of those four loops would
+fix.
 
-\subsection{Per-token exit gates}
+\paragraph{Waiting helps ranking but loses the benefit.}
+A router that waits longer sees more. On MathQA, its help AUC rises from \winAUCSixteen{} after 16
+generated tokens to \winAUCEnd{} at the end of the two-loop dialogue (Figure~\ref{fig:window}). But
+waiting has a price. Under greedy decoding the two-loop and four-loop runs produce the same tokens
+until their first disagreement, after which they \emph{diverge}. Escalating before that point
+reproduces the four-loop dialogue exactly; escalating after it continues from a two-loop prefix the
+four-loop model would not have written. For the requests a router should rescue, divergence comes
+early: \winTimelySixteen{} of them have not diverged after 16 tokens, \winTimelySixtyFour{} after 64
+and \winTimelyOneNinetyTwo{} after 192. We ran these late switches for every request at 64 and 128
+tokens. Switching at 64 tokens \emph{recovers} (is still right for) \recoverSzeroN{} of the
+requests four loops fix on NESTful and \recoverSzeroG{} on GSM8K for seed 0, and between
+\recoverSoneN{} and \recoverStwoG{} for seeds 1 and 2. A router that chooses whom to switch at that
+point never beats the random mix: its gain ranges from \lateGainSoneN{} to \lateGainSoneG{} across
+seeds and benchmarks, with intervals below zero in four of six cases (pre-registered, replicated).
+Early decisions are timely but uninformed; late decisions are informed but recover only about half
+of the benefit.
+
+\subsection{Per-token exits trim depth uniformly}
 \label{sec:gate}
 
 \citet{popescu2026toolcalling} report that Ouro's exit gate matches four loops with fewer loops
-per token. We ran the gate in our protocol, choosing each generated token's exit loop with Ouro's
-rule at thresholds 0.3--0.8 and computing every loop so that later tokens see full caches. At the
-default threshold 0.5 the gate exits after \gateExitN{} loops per generated token on both
-benchmarks, but a multi-turn dialogue is mostly prompt (\promptShareN{} of tokens on NESTful,
-\promptShareG{} on GSM8K), which must run every loop, so the dialogue costs \gateCostN{} of fixed
-four loops. On GSM8K the gate then matches four loops (\gateVsFourG{}, \gateVsFourCIG{}),
-consistent with the single-turn result; on NESTful it loses \gateVsFourN{} (\gateVsFourCIN{}) and
-falls below the fixed-depth mix (\gateHullN{}, \gateHullCIN{}; pre-registered). At no threshold
-does it beat the mix, and it spends the same depth on two-call and eight-call requests (mean exit
-within 0.05 loops). Per-token exits trim depth uniformly; they do not move it to the requests that
-need it.
+per token. The gate outputs, after each loop $k$, a probability $\lambda_k$ of stopping there; a
+token exits at the first loop where the accumulated stopping probability reaches a threshold $q$.
+We ran it in our protocol at $q$ from 0.3 to 0.8. To keep later tokens' caches complete we
+computed every loop and charged each generated token only the loops before its exit, so the
+savings we report are an upper bound on what an implementation would realise. At the default
+$q=0.5$, the gate exits after \gateExitN{} loops per generated token on both benchmarks, half of
+four. But a multi-turn dialogue is mostly prompt and tool results (\promptShareN{} of tokens on
+NESTful, \promptShareG{} on GSM8K), which must run every loop, so the dialogue costs \gateCostN{} of
+fixed four loops, a saving of only \gateSavingN{}. On GSM8K the gate then matches four loops
+(\gateVsFourG{}, interval \gateVsFourCIG{}), consistent with the single-turn result; on NESTful it
+loses \gateVsFourN{} (interval \gateVsFourCIN{}) and falls below the fixed-depth mix
+(\gateHullN{}, interval \gateHullCIN{}; pre-registered). At no threshold does it beat the mix; at
+$q=0.8$ it exits so late that it costs the same as four loops and ties them. Nor does it move depth
+to harder requests: its mean exit on 6--8-call requests is within 0.05 loops of that on 2--3-call
+requests. Per-token exits trim depth uniformly; they do not move it to the requests that need it.

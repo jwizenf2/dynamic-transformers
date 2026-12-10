@@ -105,13 +105,18 @@ CATS = [
 
 
 def table_errors() -> str:
-    cols, data = [], []
+    cols, data, bases = [], [], []
     for label, bench, path in RUNS:
         r = load(path)
         if r is None or "P1_formulation" not in r:
             continue
         cols.append(f"{bench[0]} {label.replace('Ouro-2.6B ', '').replace(' (unseen)', 'u')}")
         data.append(r["P1_formulation"])
+        e = r["error_share"]["2"]
+        bases.append(
+            (e.get("wrong_plan", 0) + e.get("wrong_operation", 0))
+            / sum(v for k, v in e.items() if k != "correct")
+        )
     lines = []
     for key, name in CATS:
         vals = [d["types"].get(key, 0) for d in data]
@@ -119,7 +124,10 @@ def table_errors() -> str:
             lines.append(f"{name} & " + " & ".join(str(v) for v in vals) + r" \\")
     lines.append(r"\midrule")
     lines.append("Fixed (total) & " + " & ".join(str(d["n_fixed"]) for d in data) + r" \\")
-    lines.append("Formulation share & " + " & ".join(f3(d["share"]) for d in data) + r" \\")
+    lines.append(
+        "Formulation share of fixes & " + " & ".join(f3(d["share"]) for d in data) + r" \\"
+    )
+    lines.append(r"\quad of all 2-loop failures & " + " & ".join(f3(b) for b in bases) + r" \\")
     return "\n".join(
         [
             r"\begin{table*}[t]",
@@ -134,7 +142,9 @@ def table_errors() -> str:
             r"\caption{Errors at two loops of the requests that four loops fix (wrong at 2, right"
             r" at 4), classified by replaying the two-loop dialogue against the gold chain."
             r" N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds, 1.4B: Ouro-1.4B, s0u: unseen NESTful"
-            r" slice. Formulation = wrong plan + wrong operation.}",
+            r" slice. Formulation = wrong plan + wrong operation. The last row gives the"
+            r" formulation share among all two-loop failures, fixed or not: two-loop failures are"
+            r" mostly formulation errors, and the fixes come from them.}",
             r"\label{tab:errors}",
             r"\end{table*}",
         ]
@@ -159,7 +169,9 @@ def table_replication() -> str:
             continue
         if path in D6 and (d6 := load(D6[path])):
             r = {**r, **{k: d6[k] for k in ("P4_stability", "P7_no_collapse") if k in d6}}
-        cols.append(f"{bench[0]} {label.replace('Ouro-2.6B ', '').replace(' (unseen)', 'u')}")
+        col = f"{bench[0]} {label.replace('Ouro-2.6B ', '').replace(' (unseen)', 'u')}"
+        # NESTful s0 [0, 720) is the development set on which P1-P5 were formulated
+        cols.append(col + (r"$^\dagger$" if (bench, label) == ("NESTful", "Ouro-2.6B s0") else ""))
         data.append(r)
     lines = []
     for key, name, fmt in PRED:
@@ -188,9 +200,15 @@ def table_replication() -> str:
             r"\bottomrule",
             r"\end{tabular}}",
             r"\caption{Pre-registered predictions and their outcomes (\checkmark{} supported by the"
-            r" rule fixed in advance, $\times$ not supported). Differences are paired; P2 and P3"
-            r" also require the 90\% interval to exclude 0, P4 a share $\ge$ .6, P7 an interval"
-            r" containing or above 0. --: not run.}",
+            r" rule fixed in advance, $\times$ not supported). P1: depth fixes formulation"
+            r" (\S\ref{sec:buys}); P2: longer chains gain more; P3: the plan shrinks the gain;"
+            r" P4: the need for depth is stable; P5: early signals do not identify the requests"
+            r" four loops rescue (\S\ref{sec:allocate}); P6 (single-turn BFCL) is reported in"
+            r" \S\ref{sec:general}; P7: no collapse beyond the trained depth. Differences are"
+            r" paired; P2 and P3 also require the 90\% interval to exclude 0, P4 a share $\ge$ .6,"
+            r" P7 a 90\% lower bound above $-$.03. $^\dagger$Development set on which P1--P5 were"
+            r" formulated, shown for reference; P7 was registered for Ouro-1.4B, so its Ouro-2.6B"
+            r" cells are post hoc. --: not run.}",
             r"\label{tab:replication}",
             r"\end{table*}",
         ]
@@ -319,6 +337,145 @@ def figure_window() -> str:
     )
 
 
+def figure_overview() -> str:
+    """Figure 1: (a) accuracy by loops, with and without the plan; (b) error types of the fixes;
+    (c) every allocation policy on GSM8K s0 against the fixed depths on the cost-accuracy plane.
+
+    Panel (c) uses one test set (the 800 GSM8K problems) so that every point shares the fixed-depth
+    costs of ``router_scale``; costs are shares of fixed four loops in loop-tokens.
+    """
+    runs = {
+        "N": load("replication/ouro-chain-depth-v3_nestful0720.json"),
+        "G": load("replication/ouro-chain-depth-v3_gsm8k.json"),
+    }
+
+    def curve(r, key):
+        return " ".join(f"({d},{r[key][d]:.3f})" for d in ("1", "2", "3", "4") if d in r[key])
+
+    def plan(r):
+        return " ".join(f"({d},{r['plan_accuracy'][d]:.3f})" for d in ("2", "4"))
+
+    # (b) formulation / other shares among the fixes, per run of Table 2
+    err_cols = []
+    for label, path in (
+        ("N s0", "replication/ouro-chain-depth-v3_nestful0720.json"),
+        ("N s1", "replication/chain-depth-v3-s1_nestful.json"),
+        ("N s2", "replication/chain-depth-v3-s2_nestful.json"),
+        ("N 1.4B", "replication/ouro14-chain-depth-v3_nestful.json"),
+        ("G s0", "replication/ouro-chain-depth-v3_gsm8k.json"),
+        ("G s1", "replication/gsm8k_s1.json"),
+        ("G s2", "replication/gsm8k_s2.json"),
+        ("G 1.4B", "replication/gsm8k_ouro14.json"),
+    ):
+        r = load(path)
+        if r is None:
+            continue
+        t = r["P1_formulation"]["types"]
+        n = sum(t.values())
+        plan_s = t.get("wrong_plan", 0) / n
+        op_s = t.get("wrong_operation", 0) / n
+        err_cols.append((label, plan_s, op_s, 1 - plan_s - op_s))
+    xs = ",".join("{" + c[0] + "}" for c in err_cols)
+
+    def bar(i):
+        return " ".join(f"({{{c[0]}}},{c[i]:.3f})" for c in err_cols)
+
+    # (c) policies on GSM8K s0
+    s = load("router_scale/report.json")["analysis2_held_out"]["gsm8k"]
+    fixed = s["fixed"]
+    fx = " ".join(f"({fixed[d]['cost_ratio']:.3f},{fixed[d]['accuracy']:.3f})" for d in "1234")
+    lab = " ".join(
+        rf"\node[font=\scriptsize, anchor={'south east' if d == '2' else 'north west'}]"
+        rf" at (axis cs:{fixed[d]['cost_ratio']:.3f},"
+        rf"{fixed[d]['accuracy']:.3f}) {{{d}}};"
+        for d in "234"
+    )
+    router = s["threshold_policy"]
+    oracle = s["oracle"]
+    ls = load("late_switch/analysis.json")["gsm8k"]
+    pr = ls["secondary_test"]
+    late = ls[pr["point"]][pr["model"]]
+    gate = load("gate_multiturn/analysis.json")["gsm8k"]["q0.5"]
+    pol = [
+        ("Router (hidden states)", "*", router["cost_ratio_vs_fixed4"], router["accuracy"]),
+        ("Late switch", "triangle*", late["cost"], late["acc"]),
+        ("Exit gate", "diamond*", gate["cost_ratio_vs_fixed4"], gate["accuracy"]),
+    ]
+    pol_plots = "\n".join(
+        rf"\addplot[only marks, mark={m}, mark size=2.2pt, c{i}] coordinates "
+        rf"{{({c:.3f},{a:.3f})}}; \addlegendentry{{{n}}}"
+        for i, (n, m, c, a) in enumerate(pol)
+    )
+    common = (
+        r"tick label style={font=\scriptsize}, label style={font=\footnotesize},"
+        r" title style={font=\footnotesize\bfseries, yshift=-4pt}, width=0.36\textwidth,"
+        r" height=4.4cm"
+    )
+    return "\n".join(
+        [
+            r"\definecolor{cN}{HTML}{1F5A8C}\definecolor{cG}{HTML}{B5532A}",
+            r"\colorlet{c0}{cN}\definecolor{c1}{HTML}{6A3D9A}\colorlet{c2}{cG}",
+            r"\begin{figure*}[t]",
+            r"\centering",
+            r"\begin{tikzpicture}",
+            r"\begin{axis}[name=a, " + common + r", title={(a) More loops, more accuracy},"
+            r" xlabel={Loops}, ylabel={Accuracy}, xtick={1,2,3,4}, ymin=0, ymax=1,"
+            r" legend style={font=\scriptsize, at={(0.98,0.02)}, anchor=south east,"
+            r" draw=none, fill=none}, legend cell align=left]",
+            r"\addplot[cN, thick, mark=*] coordinates {" + curve(runs["N"], "accuracy") + "};",
+            r"\addlegendentry{NESTful}",
+            r"\addplot[cG, thick, mark=square*] coordinates {"
+            + curve(runs["G"], "accuracy")
+            + "};",
+            r"\addlegendentry{GSM8K}",
+            r"\addplot[cN, dashed, mark=*, mark options={fill=white, solid}] coordinates {"
+            + plan(runs["N"])
+            + "};",
+            r"\addlegendentry{plan given}",
+            r"\addplot[cG, dashed, mark=square*, mark options={fill=white, solid}, forget plot]"
+            r" coordinates {" + plan(runs["G"]) + "};",
+            r"\end{axis}",
+            r"\begin{axis}[name=b, at={(a.east)}, anchor=west, xshift=1.1cm, " + common + ","
+            r" title={(b) What four loops fix}, ybar stacked, bar width=7pt, ymin=0, ymax=1.3,"
+            r" ytick={0,0.2,0.4,0.6,0.8,1},"
+            r" ylabel={Share of fixes}, symbolic x coords={" + xs + r"}, xtick=data,"
+            r" x tick label style={rotate=60, anchor=east, font=\tiny}, enlarge x limits=0.08,"
+            r" legend style={font=\scriptsize, at={(0.5,0.98)}, anchor=north, draw=none,"
+            r" fill=none, legend columns=3}, area legend]",
+            r"\addplot[fill=cN, draw=none] coordinates {" + bar(1) + "}; \\addlegendentry{plan}",
+            r"\addplot[fill=cN!45, draw=none] coordinates {" + bar(2) + "};"
+            r" \addlegendentry{operation}",
+            r"\addplot[fill=black!15, draw=none] coordinates {" + bar(3) + "};"
+            r" \addlegendentry{other}",
+            r"\end{axis}",
+            r"\begin{axis}[name=c, at={(b.east)}, anchor=west, xshift=1.2cm, " + common + ","
+            r" title={(c) No policy beats fixed depth}, xlabel={Cost (share of 4 loops)},"
+            r" ylabel={Accuracy}, xmin=0.2, xmax=1.08, ymin=0, ymax=0.9,"
+            r" legend style={font=\tiny, at={(0.98,0.02)}, anchor=south east, draw=none,"
+            r" fill=white, fill opacity=0.8, text opacity=1}, legend cell align=left]",
+            r"\addplot[black!60, thick, mark=*, mark size=1.5pt] coordinates {" + fx + "};",
+            r"\addlegendentry{fixed depth (1--4)}",
+            pol_plots,
+            rf"\addplot[only marks, mark=star, mark size=3pt, black] coordinates "
+            rf"{{({oracle['cost_ratio_vs_fixed4']:.3f},{oracle['accuracy']:.3f})}};"
+            r" \addlegendentry{oracle router}",
+            lab,
+            r"\end{axis}",
+            r"\end{tikzpicture}",
+            r"\caption{The paper in one figure. (a) Going from two to four loops adds 12--19"
+            r" points; with the gold plan in the prompt (dashed) two loops already come close"
+            r" (seed 0). (b) Of the requests four loops fix, most were a wrong \emph{plan} or"
+            r" \emph{operation} at two loops; malformed or mis-filled calls (other) are rare"
+            r" (N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds). (c) On GSM8K, every policy that"
+            r" allocates depth per request or per token lies on the line through the fixed depths"
+            r" (labelled by loop count), which a random mix of depths achieves, or below it;"
+            r" a router that knew which requests need depth (star) would lie far above it.}",
+            r"\label{fig:overview}",
+            r"\end{figure*}",
+        ]
+    )
+
+
 PLAN_RUNS = [  # label, (no-plan folder, plan folder) under results/router_smoke
     ("N s0", "ouro-chain-depth-v3_nestful0720", "ouro-chain-depth-v3_plan_full"),
     ("N s1", "chain-depth-v3-s1_nestful", "chain-depth-v3-s1_plan_full"),
@@ -390,6 +547,7 @@ def main() -> None:
         ("policies", table_policies),
         ("window", figure_window),
         ("planlength", table_plan_by_length),
+        ("overview", figure_overview),
     ):
         (OUT / f"{name}.tex").write_text(
             "% Generated by scripts/paper/make_tables.py; do not edit by hand.\n" + fn() + "\n"
