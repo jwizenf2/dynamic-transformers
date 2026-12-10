@@ -2,7 +2,9 @@
 % Long paper: up to 8 pages of content in review mode; Limitations section required (not counted).
 % Numbers come from paper/numbers.tex (python scripts/paper/make_numbers.py); never type them in.
 \documentclass[11pt]{article}
-\usepackage[review]{acl}
+% Review build (default): anonymous, line numbers. Reading copy with names and no line numbers:
+%   latexmk -pdf -jobname=main_preprint -usepretex='\def\preprint{}' main.tex
+\ifdefined\preprint\usepackage[final]{acl}\else\usepackage[review]{acl}\fi
 \usepackage{times}
 \usepackage{latexsym}
 \usepackage[T1]{fontenc}
@@ -24,7 +26,11 @@
 \title{Extra Loops Fix the Plan, but Too Late to Route:\\
 What Recurrent Depth Buys Tool-Using Language Models}
 
+\ifdefined\preprint
+\author{Jeremy Wizenfeld \\ \texttt{jeremywizenfeld@gmail.com}}
+\else
 \author{Anonymous ACL submission}
+\fi
 
 \begin{document}
 \maketitle
