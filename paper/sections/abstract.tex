@@ -6,7 +6,7 @@ multi-turn tool use with every call executed (NESTful and GSM8K as tool chains),
 Ouro-2.6B gains 12--19 points from two to four loops (\fixedNTwo{} to \fixedNFour{} on NESTful,
 \fixedGTwo{} to \fixedGFour{} on GSM8K), and the requests that depth fixes were mostly
 formulation errors at two loops, a wrong plan or operation rather than a wrong argument
-(\formShareSoneN{}--\formShareSoneG{} of fixes across seeds, sizes and benchmarks). The gain
+(\formShareSoneN{}--\formShareSzeroN{} of fixes across seeds, sizes and benchmarks). The gain
 grows with chain length, mostly disappears once the plan is given on short chains, and the set
 of requests that need depth is stable across deeper runs. Yet this need cannot be allocated per
 request. Routers reading the model's own early loops, from logistic regression to networks on

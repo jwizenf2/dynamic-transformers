@@ -1,9 +1,10 @@
 % TODO macros: BFCL AUCs (bfcl_router), retrofit .15--.23 (router_smoke/retrofit-chain_*)
 \section{How general are these findings?}
 \label{sec:general}
+\input{tables/replication}
 
 \paragraph{Seeds, model size and benchmarks.}
-Table~\pending{3} lists each pre-registered prediction for three training seeds on NESTful and
+Table~\ref{tab:replication} lists each pre-registered prediction for three training seeds on NESTful and
 GSM8K, Ouro-1.4B and the unseen NESTful slice. Formulation, compounding, the plan ablation and
 the rescue limit hold on at least two of three seeds on both benchmarks; on GSM8K all five hold on
 all three seeds. Ouro-1.4B supports formulation (\formShareOoneN{}, \formShareOoneG{}) and

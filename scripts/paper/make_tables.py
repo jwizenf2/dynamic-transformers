@@ -1,0 +1,338 @@
+"""Write the paper's tables and figure data (paper/tables/*.tex) from results.
+
+    python scripts/paper/make_tables.py
+
+Like ``make_numbers.py``: every cell is read from a result file of a pre-registered analysis, so
+tables never carry hand-copied numbers. Tables: accuracy by loop count (tab:depth), error types of
+the requests four loops fix (tab:errors), replication of the predictions (tab:replication),
+allocation policies against the fixed-depth mix (tab:policies); figure: the decision window
+(fig:window, pgfplots).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+R = Path("results")
+OUT = Path("paper/tables")
+
+
+def load(path: str):
+    p = R / path
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def f3(x) -> str:
+    if x is None:
+        return "--"
+    s = f"{x:.3f}"
+    return s[1:] if s.startswith("0") else s.replace("-0.", "$-$.")
+
+
+def sg(x) -> str:
+    return f"{x:+.3f}".replace("+0.", "+.").replace("-0.", "$-$.")
+
+
+RUNS = [  # label, benchmark, replication file
+    ("Ouro-2.6B s0", "NESTful", "replication/ouro-chain-depth-v3_nestful0720.json"),
+    ("Ouro-2.6B s1", "NESTful", "replication/chain-depth-v3-s1_nestful.json"),
+    ("Ouro-2.6B s2", "NESTful", "replication/chain-depth-v3-s2_nestful.json"),
+    ("Ouro-1.4B", "NESTful", "replication/ouro14-chain-depth-v3_nestful.json"),
+    ("Ouro-2.6B s0 (unseen)", "NESTful", "replication/ouro-chain-depth-v3_nestful720.json"),
+    ("Ouro-2.6B s0", "GSM8K", "replication/ouro-chain-depth-v3_gsm8k.json"),
+    ("Ouro-2.6B s1", "GSM8K", "replication/gsm8k_s1.json"),
+    ("Ouro-2.6B s2", "GSM8K", "replication/gsm8k_s2.json"),
+    ("Ouro-1.4B", "GSM8K", "replication/gsm8k_ouro14.json"),
+]
+D6 = {  # seeds 1 and 2 ran depth 6 on NESTful in a separate job
+    "replication/chain-depth-v3-s1_nestful.json": "replication/chain-depth-v3-s1_nestful_d6.json",
+    "replication/chain-depth-v3-s2_nestful.json": "replication/chain-depth-v3-s2_nestful_d6.json",
+}
+D8 = {"Ouro-2.6B s1": "seed1", "Ouro-2.6B s2": "seed2"}
+
+
+def table_depth() -> str:
+    r8 = load("seed_robustness/r1_r4.json")
+    rows = []
+    for label, bench, path in RUNS:
+        r = load(path)
+        if r is None:
+            continue
+        a = dict(r["accuracy"])
+        if path in D6 and (d6 := load(D6[path])):
+            a.setdefault("6", d6["accuracy"].get("6"))
+        if bench == "NESTful" and label in D8 and r8:
+            a.setdefault("8", r8["R4_depth8"][D8[label]]["acc_d8"])
+        p = r.get("plan_accuracy", {})
+        cells = [f3(a.get(d)) for d in ("1", "2", "3", "4", "6", "8")]
+        cells += [f3(p.get("2")), f3(p.get("4"))]
+        rows.append(f"{bench} & {label} & " + " & ".join(cells) + r" \\")
+    return "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering\small",
+            r"\begin{tabular}{llcccccccc}",
+            r"\toprule",
+            r" & & \multicolumn{6}{c}{Loops} & \multicolumn{2}{c}{Plan given} \\",
+            r"\cmidrule(lr){3-8}\cmidrule(lr){9-10}",
+            r"Benchmark & Model & 1 & 2 & 3 & 4 & 6 & 8 & 2 & 4 \\",
+            r"\midrule",
+            *rows,
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\caption{Accuracy by loop count (multi-turn, every call executed). NESTful: requests"
+            r" [0, 720), unseen: [720, 1200); GSM8K: first 800 converted test problems. Ouro was"
+            r" trained with up to 4 loops. Plan given: the gold sequence of operations is stated"
+            r" in the prompt. --: not run.}",
+            r"\label{tab:depth}",
+            r"\end{table*}",
+        ]
+    )
+
+
+CATS = [
+    ("wrong_plan", "Wrong plan"),
+    ("wrong_operation", "Wrong operation"),
+    ("invented_value", "Invented value"),
+    ("argument_order", "Argument order"),
+    ("stopped_early", "Stopped early"),
+    ("unfinished", "Unfinished"),
+    ("exec_error", "Execution error"),
+    ("format", "Format"),
+    ("other", "Other"),
+]
+
+
+def table_errors() -> str:
+    cols, data = [], []
+    for label, bench, path in RUNS:
+        r = load(path)
+        if r is None or "P1_formulation" not in r:
+            continue
+        cols.append(f"{bench[0]} {label.replace('Ouro-2.6B ', '').replace(' (unseen)', 'u')}")
+        data.append(r["P1_formulation"])
+    lines = []
+    for key, name in CATS:
+        vals = [d["types"].get(key, 0) for d in data]
+        if any(vals):
+            lines.append(f"{name} & " + " & ".join(str(v) for v in vals) + r" \\")
+    lines.append(r"\midrule")
+    lines.append("Fixed (total) & " + " & ".join(str(d["n_fixed"]) for d in data) + r" \\")
+    lines.append("Formulation share & " + " & ".join(f3(d["share"]) for d in data) + r" \\")
+    return "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering\small",
+            r"\begin{tabular}{l" + "c" * len(cols) + "}",
+            r"\toprule",
+            "Error at 2 loops & " + " & ".join(cols) + r" \\",
+            r"\midrule",
+            *lines,
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\caption{Errors at two loops of the requests that four loops fix (wrong at 2, right"
+            r" at 4), classified by replaying the two-loop dialogue against the gold chain."
+            r" N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds, 1.4B: Ouro-1.4B, s0u: unseen NESTful"
+            r" slice. Formulation = wrong plan + wrong operation.}",
+            r"\label{tab:errors}",
+            r"\end{table*}",
+        ]
+    )
+
+
+PRED = [
+    ("P1_formulation", "P1 formulation share", lambda v: f3(v["share"])),
+    ("P2_compounding", "P2 gain 6--8 minus 2--3 calls", lambda v: sg(v["difference"])),
+    ("P3_plan_ablation", "P3 gain without minus with plan", lambda v: sg(v["difference"])),
+    ("P4_stability", "P4 fixes right at 6 loops", lambda v: f3(v["share_right_at_6"])),
+    ("P5_rescue_limit", "P5 rescue AUC ($\\le$ .72)", lambda v: f3(v["rescue_auc"])),
+    ("P7_no_collapse", "P7 6 minus 4 loops", lambda v: sg(v["difference"])),
+]
+
+
+def table_replication() -> str:
+    data, cols = [], []
+    for label, bench, path in RUNS:
+        r = load(path)
+        if r is None:
+            continue
+        if path in D6 and (d6 := load(D6[path])):
+            r = {**r, **{k: d6[k] for k in ("P4_stability", "P7_no_collapse") if k in d6}}
+        cols.append(f"{bench[0]} {label.replace('Ouro-2.6B ', '').replace(' (unseen)', 'u')}")
+        data.append(r)
+    lines = []
+    for key, name, fmt in PRED:
+        cells = []
+        for r in data:
+            v = r.get(key, {})
+            verdict = v.get("verdict", "N/A")
+            if verdict in ("N/A", None) or not any(
+                k in v for k in ("share", "difference", "share_right_at_6", "rescue_auc")
+            ):
+                cells.append("--")
+                continue
+            mark = r"\checkmark" if verdict == "SUPPORTED" else r"$\times$"
+            cells.append(f"{fmt(v)}\\,{mark}")
+        lines.append(f"{name} & " + " & ".join(cells) + r" \\")
+    return "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{l" + "c" * len(cols) + "}",
+            r"\toprule",
+            "Prediction & " + " & ".join(cols) + r" \\",
+            r"\midrule",
+            *lines,
+            r"\bottomrule",
+            r"\end{tabular}}",
+            r"\caption{Pre-registered predictions and their outcomes (\checkmark{} supported by the"
+            r" rule fixed in advance, $\times$ not supported). Differences are paired; P2 and P3"
+            r" also require the 90\% interval to exclude 0, P4 a share $\ge$ .6, P7 an interval"
+            r" containing or above 0. --: not run.}",
+            r"\label{tab:replication}",
+            r"\end{table*}",
+        ]
+    )
+
+
+def table_policies() -> str:
+    rows = []
+    c = load("router_confirm2/confirm.json")
+    if c:
+        p = c["primary_0.75x"]
+        rows.append(
+            (
+                "Early signals, logistic (48 tokens)",
+                "NESTful s0",
+                p["cost_ratio_vs_fixed4"],
+                p["gain_vs_random_mix"],
+                p["ci90"],
+                "hull",
+            )
+        )
+    s = load("router_scale/report.json")
+    if s:
+        for bench, name in (("gsm8k", "GSM8K s0"), ("nestful", "NESTful s0")):
+            p = s["analysis2_held_out"][bench]["threshold_policy"]
+            rows.append(
+                (
+                    r"Hidden states, MLP, 6k labels (48 tokens)",
+                    name,
+                    p["cost_ratio_vs_fixed4"],
+                    p["gain_vs_hull_1_4"],
+                    p["ci90"],
+                    "hull",
+                )
+            )
+    for tag, path in (
+        ("s0", "late_switch/analysis.json"),
+        ("s1", "late_switch/analysis_chain-depth-v3-s1.json"),
+        ("s2", "late_switch/analysis_chain-depth-v3-s2.json"),
+    ):
+        a = load(path)
+        if not a:
+            continue
+        for bench, bname in (("nestful", "NESTful"), ("gsm8k", "GSM8K")):
+            x = a.get(bench, {})
+            pr = x.get("primary") or x.get("secondary_test")
+            if pr:
+                cost = x[pr["point"]][pr["model"]]["cost"]
+                rows.append(
+                    (
+                        "Late switch, MLP (64 steps)",
+                        f"{bname} {tag}",
+                        cost,
+                        pr["gain_vs_mix"],
+                        pr["ci90"],
+                        "chord",
+                    )
+                )
+    g = load("gate_multiturn/analysis.json")
+    if g:
+        for bench, bname in (("nestful", "NESTful"), ("gsm8k", "GSM8K")):
+            q = g[bench]["q0.5"]
+            rows.append(
+                (
+                    "Ouro exit gate, $q=0.5$ (per token)",
+                    f"{bname} s0",
+                    q["cost_ratio_vs_fixed4"],
+                    q["gain_vs_hull_1_4"],
+                    q["ci90_hull"],
+                    "hull",
+                )
+            )
+    lines = [
+        f"{a} & {b} & {c:.2f} & {sg(d)} & [{sg(e[0])}, {sg(e[1])}] & {m} \\\\"
+        for a, b, c, d, e, m in rows
+    ]
+    return "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering\small",
+            r"\begin{tabular}{llcccc}",
+            r"\toprule",
+            r"Policy (decision point) & Test set & Cost & Gain vs mix & 90\% CI & Mix \\",
+            r"\midrule",
+            *lines,
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\caption{Allocation policies on held-out requests, each pre-registered. Cost: share"
+            r" of fixed four loops (loop-tokens). Gain: accuracy minus the random mix of fixed"
+            r" depths at the same cost (hull: best mix of 1--4 loops; chord: mix of 2 and 4"
+            r" loops). No policy's interval lies above zero.}",
+            r"\label{tab:policies}",
+            r"\end{table*}",
+        ]
+    )
+
+
+def figure_window() -> str:
+    w = load("router_nonlinear/window_hidden.json")
+    pts = [(k, v) for k, v in w["W_window"].items() if k.isdigit()]
+    pts.sort(key=lambda kv: int(kv[0]))
+    auc = " ".join(f"({k},{v['mlp']['auc_4_helps']:.3f})" for k, v in pts)
+    timely = " ".join(f"({k},{v['timely_share_of_helps']:.3f})" for k, v in pts)
+    return "\n".join(
+        [
+            r"\begin{figure}[t]",
+            r"\centering",
+            r"\begin{tikzpicture}",
+            r"\begin{axis}[width=\columnwidth, height=4.6cm, xmode=log, log basis x=2,"
+            r" xtick={16,32,64,128,256}, xticklabels={16,32,64,128,256},"
+            r" xlabel={Decision point (two-loop tokens)}, ymin=0, ymax=1,"
+            r" legend style={font=\footnotesize, at={(0.5,-0.42)}, anchor=north, draw=none},"
+            r" tick label style={font=\footnotesize}, label style={font=\small}]",
+            r"\addplot[mark=*, thick] coordinates {" + auc + "};",
+            r"\addlegendentry{Router AUC (``4 loops help'')}",
+            r"\addplot[mark=square*, dashed, thick] coordinates {" + timely + "};",
+            r"\addlegendentry{Rescuable requests not yet diverged}",
+            r"\end{axis}",
+            r"\end{tikzpicture}",
+            r"\caption{Waiting improves the router's ranking, but the requests it should rescue"
+            r" leave the four-loop trajectory at the same pace (MathQA development set, 531"
+            r" problems; MLP on loop-1/2 signals and hidden states).}",
+            r"\label{fig:window}",
+            r"\end{figure}",
+        ]
+    )
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, fn in (
+        ("depth", table_depth),
+        ("errors", table_errors),
+        ("replication", table_replication),
+        ("policies", table_policies),
+        ("window", figure_window),
+    ):
+        (OUT / f"{name}.tex").write_text(
+            "% Generated by scripts/paper/make_tables.py; do not edit by hand.\n" + fn() + "\n"
+        )
+        print("wrote", name)
+
+
+if __name__ == "__main__":
+    main()

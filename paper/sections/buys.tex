@@ -1,9 +1,11 @@
-% TODO macros: seed-0 NESTful [0,720) P1-P5 (regenerate with replication_metrics), 73 long requests
+% TODO macros: 73 long requests
 \section{What extra loops buy}
 \label{sec:buys}
+\input{tables/depth}
+\input{tables/errors}
 
 \paragraph{Accuracy by depth.}
-Table~\pending{1} gives accuracy at each loop count. On NESTful [0, 720), one to four loops solve
+Table~\ref{tab:depth} gives accuracy at each loop count. On NESTful [0, 720), one to four loops solve
 \fixedNOne{}, \fixedNTwo{}, \fixedNThree{} and \fixedNFour{} of requests; on GSM8K
 \fixedGOne{}, \fixedGTwo{}, \fixedGThree{} and \fixedGFour{}. One loop is too shallow even to
 produce well-formed calls reliably, so we compare two and four loops throughout; three loops lies
@@ -20,16 +22,15 @@ dialogue against the gold chain and locating the first divergent call (Appendix~
 with the wrong function), an \emph{invented value} (an argument that is neither in the question
 nor a previous result), an \emph{argument-order} error, stopping early, an unfinished dialogue,
 an execution error, or a format error. Formulation errors, a wrong plan or operation, account for
-\formShareSoneN{}--\formShareSoneG{} of the fixes in every seed, model and benchmark
-(Table~\pending{2}); invented values, argument order and format, the errors one might expect a
+\formShareSoneN{}--\formShareSzeroN{} of the fixes in every seed, model and benchmark
+(Table~\ref{tab:errors}); invented values, argument order and format, the errors one might expect a
 shallow model to make, are rare. Depth changes what the model decides to compute, not how it
 writes the calls.
 
 \paragraph{The gain grows with chain length.}
 If depth fixes the plan, longer plans should gain more. The two-to-four-loop gain on requests with
 6--8 gold calls exceeds the gain on 2--3-call requests by \compoundSzeroG{} on GSM8K (90\% interval
-\compoundCISzeroG{}) and by \compoundSoneN{} and \compoundStwoN{} on NESTful for seeds 1 and 2 (seed 0:
-\pending{+.12}), with every interval above zero except the unseen NESTful slice, which has only 73 long requests
+\compoundCISzeroG{}) and by \compoundSzeroN{}, \compoundSoneN{} and \compoundStwoN{} on NESTful for the three seeds, with every interval above zero except the unseen NESTful slice, which has only 73 long requests
 (\compoundSzeroU{}, \compoundCISzeroU{}).
 
 \paragraph{Given the plan, the benefit of depth shrinks.}
@@ -42,7 +43,7 @@ two loops still fail to execute a given plan and depth still helps (Appendix~\pe
 Depth therefore stands in for planning where execution is easy.
 
 \paragraph{The need for depth is stable.}
-The requests four loops fix are mostly also right at six loops: \stableSzeroU{} on the unseen
-NESTful slice, \stableSoneD{} and \stableStwoD{} for seeds 1 and 2 on NESTful, and
+The requests four loops fix are mostly also right at six loops: \stableSzeroN{}, \stableSoneD{} and
+\stableStwoD{} for the three seeds on NESTful, \stableSzeroU{} on the unseen slice, and
 \stableSzeroG{}--\stableSoneG{} on GSM8K. Which requests need depth is a property of the request
 and the model, not sampling noise, which is the precondition for allocating depth per request.

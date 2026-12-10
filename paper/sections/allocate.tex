@@ -1,11 +1,14 @@
 % TODO macros: AUC .59--.61 (router_nonlinear report), .60/.72 and 81%/36% (window_hidden.json)
 \section{Can depth be allocated per request?}
 \label{sec:allocate}
+\input{tables/policies}
+\input{tables/window}
 
 A router that knew which requests need four loops would gain \heldOracle{} over the best mix of
 fixed depths on GSM8K at about 0.6 times the compute of four loops, so the headroom is large. We
 test routers that start every request at two loops and escalate to four, deciding from signals the
-two-loop run computes anyway.
+two-loop run computes anyway. Table~\ref{tab:policies} summarises every policy we tested on
+held-out requests.
 
 \paragraph{Early signals.}
 After the first ${\sim}48$ answer tokens, a router reads per-token signals from loops 1 and 2
@@ -32,7 +35,7 @@ fail, not which of those four loops would fix.
 
 \paragraph{The information arrives with the divergence.}
 Letting the router wait helps ranking: on MathQA its AUC rises from .60 after 16 tokens to .72 at
-the end of the two-loop dialogue (Figure~\pending{2}). But the requests it would rescue leave the
+the end of the two-loop dialogue (Figure~\ref{fig:window}). But the requests it would rescue leave the
 four-loop trajectory at the same rate: 81\% are still on it after 16 tokens, 36\% after 64 and
 almost none after 192. A switch before the two runs diverge reproduces the four-loop dialogue
 exactly; after it, the switched run is a new continuation. We measured those continuations for

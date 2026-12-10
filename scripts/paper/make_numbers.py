@@ -49,6 +49,8 @@ def put(name: str, value: str) -> None:
 
 # Seeds and models on NESTful and GSM8K (replication_metrics.py outputs)
 REP = {
+    # seed 0 on NESTful [0, 720): the [0, 240) and [240, 720) folders concatenated (same rows)
+    "SzeroN": "replication/ouro-chain-depth-v3_nestful0720.json",
     "SoneN": "replication/chain-depth-v3-s1_nestful.json",
     "StwoN": "replication/chain-depth-v3-s2_nestful.json",
     "OoneN": "replication/ouro14-chain-depth-v3_nestful.json",
