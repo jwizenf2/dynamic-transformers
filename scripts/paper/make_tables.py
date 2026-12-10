@@ -259,7 +259,7 @@ def table_policies() -> str:
                 cost = x[pr["point"]][pr["model"]]["cost"]
                 rows.append(
                     (
-                        "Late switch, MLP (64 steps)",
+                        "Late switch, MLP (64 tokens)",
                         f"{bname} {tag}",
                         cost,
                         pr["gain_vs_mix"],
@@ -454,11 +454,11 @@ def figure_overview() -> str:
             r" legend style={font=\tiny, at={(0.98,0.02)}, anchor=south east, draw=none,"
             r" fill=white, fill opacity=0.8, text opacity=1}, legend cell align=left]",
             r"\addplot[black!60, thick, mark=*, mark size=1.5pt] coordinates {" + fx + "};",
-            r"\addlegendentry{fixed depth (1--4)}",
+            r"\addlegendentry{Fixed depth (1--4)}",
             pol_plots,
             rf"\addplot[only marks, mark=star, mark size=3pt, black] coordinates "
             rf"{{({oracle['cost_ratio_vs_fixed4']:.3f},{oracle['accuracy']:.3f})}};"
-            r" \addlegendentry{oracle router}",
+            r" \addlegendentry{Oracle router}",
             lab,
             r"\end{axis}",
             r"\end{tikzpicture}",
@@ -466,9 +466,11 @@ def figure_overview() -> str:
             r" points; with the gold plan in the prompt (dashed) two loops already come close"
             r" (seed 0). (b) Of the requests four loops fix, most were a wrong \emph{plan} or"
             r" \emph{operation} at two loops; malformed or mis-filled calls (other) are rare"
-            r" (N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds). (c) On GSM8K, every policy that"
+            r" (N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds; 1.4B: Ouro-1.4B)."
+            r" (c) On GSM8K, every policy that"
             r" allocates depth per request or per token lies on the line through the fixed depths"
-            r" (labelled by loop count), which a random mix of depths achieves, or below it;"
+            r" (labelled by loop count), which a random mix of depths achieves, or below it"
+            r" (the exit gate's small gain is within its interval);"
             r" a router that knew which requests need depth (star) would lie far above it.}",
             r"\label{fig:overview}",
             r"\end{figure*}",
@@ -523,15 +525,16 @@ def table_plan_by_length() -> str:
         [
             r"\begin{table}[t]",
             r"\centering\footnotesize",
+            r"\resizebox{\columnwidth}{!}{%",
             r"\begin{tabular}{lccc}",
             r"\toprule",
             r"Run & 2--5 calls & 6--8 calls & 9+ calls \\",
             r"\midrule",
             *lines,
             r"\bottomrule",
-            r"\end{tabular}",
+            r"\end{tabular}}",
             r"\caption{Two-to-four-loop gain without / with the plan in the prompt, by gold chain"
-            r" length (number of requests). Exploratory. --: fewer than 10 requests.}",
+            r" length (number of requests). Exploratory.}",
             r"\label{tab:planlength}",
             r"\end{table}",
         ]

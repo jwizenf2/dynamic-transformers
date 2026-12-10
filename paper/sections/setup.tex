@@ -27,7 +27,9 @@ validation (Appendix~\ref{sec:audit}). As a second benchmark we convert GSM8K's 
 intermediate results are passed by reference, and a problem is kept if its chain executes to the
 gold answer and every intermediate result is used (950 of 1,319; 2--12 calls). We use the first
 800 in the same interleaved order (median \medCallsG{} calls). None of our fine-tunes saw GSM8K.
-BFCL \citep{patil2025bfcl} serves as a single-turn contrast.
+BFCL \citep{patil2025bfcl} serves as a single-turn contrast. Routers are developed on a separate
+clean MathQA development set of 531 problems (Appendix~\ref{sec:audit}) or cross-validated, and
+are always evaluated on requests they were not fitted on.
 
 \paragraph{Protocol.}
 A dialogue starts with a system prompt listing the tools and the user's question. Each assistant

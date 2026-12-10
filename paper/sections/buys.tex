@@ -10,8 +10,8 @@ Table~\ref{tab:depth} gives accuracy at each loop count. For seed 0, one to four
 fails to produce well-formed calls, so we compare two and four loops throughout; three loops lies
 above the chord between them, so it is the fixed-depth baseline that any mix of two and four must
 beat. Beyond the trained depth, Ouro-2.6B holds at six loops but falls at eight on NESTful, to
-\eightAccSzero{}, \eightAccSone{} and \eightAccStwo{} for the three seeds (pre-registered: a drop
-of more than .10, supported for seeds 0 and 1; seed 2 drops \eightDropStwo{}, interval
+\eightAccSzero{}, \eightAccSone{} and \eightAccStwo{} for the three seeds (pre-registered: a 90\%
+interval for the drop lying entirely beyond $-$.10, supported for seeds 0 and 1; seed 2 drops \eightDropStwo{}, interval
 \eightDropCIStwo{}, so not supported). The smaller Ouro-1.4B already loses \sixMinusFourOoneG{} at
 six loops on GSM8K.
 
@@ -35,7 +35,7 @@ writes the calls.
 \paragraph{Longer plans gain more.}
 If depth fixes the plan, longer plans should gain more. Requests with 6--8 gold calls gain more
 from four loops than requests with 2--3 calls: \compoundSzeroG{} more on GSM8K (90\% interval
-\compoundCISzeroG{}) and \compoundStwoN{}, \compoundSoneN{} and \compoundSzeroN{} more on NESTful for
+\compoundCISzeroG{}) and \compoundSzeroN{}, \compoundSoneN{} and \compoundStwoN{} more on NESTful for
 the three seeds, with every interval above zero. The exception is the unseen NESTful slice, which
 has only \unseenLongN{} such requests (\compoundSzeroU{}, interval \compoundCISzeroU{}). Part of
 this difference is headroom, since two loops fail more often on long chains; but the plan

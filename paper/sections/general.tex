@@ -14,7 +14,7 @@ on GSM8K it loses \sixMinusFourOoneG{} at six loops, and only \stableOoneG{} of 
 are still right there.
 
 \paragraph{Other looped families.}
-Huginn-0125 \citep{geiping2025recurrent}, fine-tuned with the same data, is much weaker on our
+Huginn-0125 \citep{geiping2025recurrent}, whose loops are called recurrences, fine-tuned with the same data, is much weaker on our
 tasks: \accHugNEight{} on NESTful at 8 recurrences and \accHugNThirtyTwo{} at 32. The requests it
 fixes from 8 to 32 recurrences were again mostly formulation errors (\formShareHugN{}),
 \stableHugN{} of them are still right at 64, and accuracy does not collapse at 64
@@ -27,7 +27,6 @@ also mostly formulation errors (Appendix~\ref{sec:families}).
 
 \paragraph{Single-turn tool calls.}
 On BFCL, where a request is one turn with one or a few independent calls, early signals detect
-two-loop failures better than on NESTful (seed 0: help AUC \bfclAUC{}, interval \bfclAUCCI{}, vs
-\bfclNestfulRef{}; pre-registered as P6, supported on all three seeds), but they still do not
+two-loop failures better than on NESTful (seed 0: help AUC \bfclAUC{}, interval \bfclAUCCI{}, vs \bfclNestfulRef{} for the same router on NESTful; pre-registered as P6, supported on all three seeds), but they still do not
 identify which failures four loops rescue (rescue AUC \bfclRescue{}). Short horizons make failure
 easier to see, not depth's benefit.

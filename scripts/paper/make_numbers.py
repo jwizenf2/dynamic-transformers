@@ -126,6 +126,7 @@ if s is not None:
     put("heldOracle", signed(h["gsm8k"]["oracle"]["gain_vs_hull_1_4"]))
 
 # Late switch (late_switch_analysis.py), seed 0 and seeds 1, 2
+recover128 = []
 for tag, path in (
     ("Szero", "late_switch/analysis.json"),
     ("Sone", "late_switch/analysis_chain-depth-v3-s1.json"),
@@ -139,6 +140,8 @@ for tag, path in (
         if "64" not in x:
             continue
         put(f"recover{tag}{b}", acc(x["64"]["recovery"]["wrong_at_2_and_4_right"]))
+        if "128" in x:
+            recover128.append(x["128"]["recovery"]["wrong_at_2_and_4_right"])
         pr = x.get("primary") or x.get("secondary_test")
         if pr:
             put(f"lateGain{tag}{b}", signed(pr["gain_vs_mix"]))
@@ -157,6 +160,10 @@ if r is not None:
         put(f"eightFourAcc{t}", acc(v["acc_d4"]))
         put(f"eightDrop{t}", signed(v["d8_minus_d4"]))
         put(f"eightDropCI{t}", ci(v["ci90"]))
+
+if recover128:
+    put("recoverLateMin", acc(min(recover128)))
+    put("recoverLateMax", acc(max(recover128)))
 
 # Exit gate in multi-turn dialogues (gate_multiturn_analysis.py)
 g = load("gate_multiturn/analysis.json")
@@ -184,6 +191,7 @@ if w is not None:
         ("16", "Sixteen"),
         ("64", "SixtyFour"),
         ("192", "OneNinetyTwo"),
+        ("256", "Last"),
         ("end", "End"),
     ):
         put(f"winAUC{name}", acc(W[k]["mlp"]["auc_4_helps"]))

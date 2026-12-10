@@ -11,7 +11,7 @@ Looped models are now released by several groups, including Ouro \citep{zhu2025o
 \citep{geiping2025recurrent} and Dory \citep{nvidia2026dory}, and pretrained transformers can be
 converted into looped ones \citep{mcleish2026teaching}. For tool use,
 \citet{popescu2026toolcalling} show that more loops improve compositional function calling on
-single-turn benchmarks, and that Ouro's exit gate keeps most of the accuracy with fewer loops per
+single-turn benchmarks, and that Ouro's exit gate, a learned per-token halting rule, keeps most of the accuracy with fewer loops per
 token.
 
 That result leaves two questions open. First, \emph{what} do the extra loops buy a tool-using
@@ -39,8 +39,8 @@ Figure~\ref{fig:overview} summarises the findings:
   it mostly disappears when the plan is given in the prompt (\S\ref{sec:buys}).
   \item \textbf{The need for depth is stable but shows up too late to route.} Most requests that four
   loops fix are still right at six loops, so the need is a property of the request, not noise. Yet
-  no router that reads the model's own early loops beats a fixed intermediate depth on held-out
-  data. The two-loop and four-loop runs produce the same tokens until they first disagree, and
+  no router that reads the model's own early loops beats a random mix of fixed depths at the same
+  compute on held-out data. The two-loop and four-loop runs produce the same tokens until they first disagree, and
   the router only becomes informative once they have: by then the shallow run has committed to a
   different plan, and switching to four loops recovers about half of the benefit
   (\S\ref{sec:allocate}).

@@ -20,14 +20,14 @@
 \end{axis}
 \begin{axis}[name=c, at={(b.east)}, anchor=west, xshift=1.2cm, tick label style={font=\scriptsize}, label style={font=\footnotesize}, title style={font=\footnotesize\bfseries, yshift=-4pt}, width=0.36\textwidth, height=4.4cm, title={(c) No policy beats fixed depth}, xlabel={Cost (share of 4 loops)}, ylabel={Accuracy}, xmin=0.2, xmax=1.08, ymin=0, ymax=0.9, legend style={font=\tiny, at={(0.98,0.02)}, anchor=south east, draw=none, fill=white, fill opacity=0.8, text opacity=1}, legend cell align=left]
 \addplot[black!60, thick, mark=*, mark size=1.5pt] coordinates {(0.262,0.295) (0.503,0.605) (0.749,0.738) (1.000,0.764)};
-\addlegendentry{fixed depth (1--4)}
+\addlegendentry{Fixed depth (1--4)}
 \addplot[only marks, mark=*, mark size=2.2pt, c0] coordinates {(0.873,0.748)}; \addlegendentry{Router (hidden states)}
 \addplot[only marks, mark=triangle*, mark size=2.2pt, c1] coordinates {(0.899,0.701)}; \addlegendentry{Late switch}
 \addplot[only marks, mark=diamond*, mark size=2.2pt, c2] coordinates {(0.932,0.765)}; \addlegendentry{Exit gate}
-\addplot[only marks, mark=star, mark size=3pt, black] coordinates {(0.608,0.799)}; \addlegendentry{oracle router}
+\addplot[only marks, mark=star, mark size=3pt, black] coordinates {(0.608,0.799)}; \addlegendentry{Oracle router}
 \node[font=\scriptsize, anchor=south east] at (axis cs:0.503,0.605) {2}; \node[font=\scriptsize, anchor=north west] at (axis cs:0.749,0.738) {3}; \node[font=\scriptsize, anchor=north west] at (axis cs:1.000,0.764) {4};
 \end{axis}
 \end{tikzpicture}
-\caption{The paper in one figure. (a) Going from two to four loops adds 12--19 points; with the gold plan in the prompt (dashed) two loops already come close (seed 0). (b) Of the requests four loops fix, most were a wrong \emph{plan} or \emph{operation} at two loops; malformed or mis-filled calls (other) are rare (N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds). (c) On GSM8K, every policy that allocates depth per request or per token lies on the line through the fixed depths (labelled by loop count), which a random mix of depths achieves, or below it; a router that knew which requests need depth (star) would lie far above it.}
+\caption{The paper in one figure. (a) Going from two to four loops adds 12--19 points; with the gold plan in the prompt (dashed) two loops already come close (seed 0). (b) Of the requests four loops fix, most were a wrong \emph{plan} or \emph{operation} at two loops; malformed or mis-filled calls (other) are rare (N: NESTful, G: GSM8K; s0--s2: Ouro-2.6B seeds; 1.4B: Ouro-1.4B). (c) On GSM8K, every policy that allocates depth per request or per token lies on the line through the fixed depths (labelled by loop count), which a random mix of depths achieves, or below it (the exit gate's small gain is within its interval); a router that knew which requests need depth (star) would lie far above it.}
 \label{fig:overview}
 \end{figure*}

@@ -9,7 +9,7 @@ are the errors that four loops fix (\formShareSoneN{}--\formShareSzeroN{} of fix
 stated in the prompt, two loops nearly match four on short chains. Which requests need depth is
 stable across runs, yet we could not route depth to them: on held-out data, no router that reads
 the model's own early loops, up to networks on hidden states trained on \scaleN{} problems, beats
-running every request at one fixed intermediate depth. The signal that a request needs depth
+a random mix of fixed depths at the same compute. The signal that a request needs depth
 appears only after the shallow run has started writing a different plan, and switching to full
 depth at that point recovers about half of the benefit. Ouro's per-token exit gate halves the loops
 per generated token, but prompts dominate multi-turn compute, so it saves only \gateSavingN{} and

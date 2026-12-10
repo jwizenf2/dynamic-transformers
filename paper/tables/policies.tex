@@ -8,12 +8,12 @@ Policy (decision point) & Test set & Cost & Gain vs mix & 90\% CI & Mix \\
 Early signals, logistic (48 tokens) & NESTful s0 & 0.74 & +.002 & [$-$.025, +.023] & hull \\
 Hidden states, MLP, 6k labels (48 tokens) & GSM8K s0 & 0.87 & $-$.003 & [$-$.015, +.009] & hull \\
 Hidden states, MLP, 6k labels (48 tokens) & NESTful s0 & 0.90 & +.001 & [$-$.008, +.009] & hull \\
-Late switch, MLP (64 steps) & NESTful s0 & 0.89 & $-$.031 & [$-$.046, $-$.007] & chord \\
-Late switch, MLP (64 steps) & GSM8K s0 & 0.90 & $-$.030 & [$-$.048, $-$.010] & chord \\
-Late switch, MLP (64 steps) & NESTful s1 & 0.88 & $-$.042 & [$-$.059, $-$.017] & chord \\
-Late switch, MLP (64 steps) & GSM8K s1 & 0.86 & $-$.012 & [$-$.032, +.006] & chord \\
-Late switch, MLP (64 steps) & NESTful s2 & 0.90 & $-$.018 & [$-$.032, +.006] & chord \\
-Late switch, MLP (64 steps) & GSM8K s2 & 0.90 & $-$.035 & [$-$.049, $-$.005] & chord \\
+Late switch, MLP (64 tokens) & NESTful s0 & 0.89 & $-$.031 & [$-$.046, $-$.007] & chord \\
+Late switch, MLP (64 tokens) & GSM8K s0 & 0.90 & $-$.030 & [$-$.048, $-$.010] & chord \\
+Late switch, MLP (64 tokens) & NESTful s1 & 0.88 & $-$.042 & [$-$.059, $-$.017] & chord \\
+Late switch, MLP (64 tokens) & GSM8K s1 & 0.86 & $-$.012 & [$-$.032, +.006] & chord \\
+Late switch, MLP (64 tokens) & NESTful s2 & 0.90 & $-$.018 & [$-$.032, +.006] & chord \\
+Late switch, MLP (64 tokens) & GSM8K s2 & 0.90 & $-$.035 & [$-$.049, $-$.005] & chord \\
 Ouro exit gate, $q=0.5$ (per token) & NESTful s0 & 0.93 & $-$.028 & [$-$.043, $-$.014] & hull \\
 Ouro exit gate, $q=0.5$ (per token) & GSM8K s0 & 0.93 & +.008 & [$-$.004, +.021] & hull \\
 \bottomrule

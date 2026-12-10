@@ -28,8 +28,7 @@ the mix was not confirmed. Its rescue AUC is \rescueSoneN{}--\rescueStwoN{} acro
 Interaction terms, an MLP over pooled per-token statistics and a sequence model add little to a
 linear model (help AUC \nlInter{}, \nlMLP{} and \nlSeq{} against \nlLinear{}, ${\sim}2{,}000$
 problems). The best inputs are the loop-1/2 hidden states: an MLP on their mean over the first 48
-tokens reaches a help AUC of \hidAUCSzero{} for seed 0 on 1,520 problems, and \hidAUCSone{},
-\hidAUCStwo{} and \hidAUCOone{} for seeds 1, 2 and Ouro-1.4B (pre-registered, replicated). To test
+tokens reaches a cross-validated help AUC of \hidAUCSzero{} for seed 0 on 1,520 problems (NESTful [0, 720) and GSM8K), and \hidAUCSone{}, \hidAUCStwo{} and \hidAUCOone{} for seeds 1, 2 and Ouro-1.4B (pre-registered: within .05 of seed 0; replicated). To test
 whether more labels would help, we ran 5,510 GSM8K training problems at two and four loops
 (\scaleN{} labelled problems in total). The learning curve flattens: help AUC \scaleAUCOneK{},
 \scaleAUCTwoK{}, \scaleAUCFourK{} and \scaleAUC{} at 1,000, 2,000, 4,000 and ${\sim}6{,}400$
@@ -42,7 +41,7 @@ fix.
 
 \paragraph{Waiting helps ranking but loses the benefit.}
 A router that waits longer sees more. On MathQA, its help AUC rises from \winAUCSixteen{} after 16
-generated tokens to \winAUCEnd{} at the end of the two-loop dialogue (Figure~\ref{fig:window}). But
+generated tokens to \winAUCLast{} after 256 tokens and \winAUCEnd{} at the end of the two-loop dialogue (Figure~\ref{fig:window}). But
 waiting has a price. Under greedy decoding the two-loop and four-loop runs produce the same tokens
 until their first disagreement, after which they \emph{diverge}. Escalating before that point
 reproduces the four-loop dialogue exactly; escalating after it continues from a two-loop prefix the
@@ -51,7 +50,7 @@ early: \winTimelySixteen{} of them have not diverged after 16 tokens, \winTimely
 and \winTimelyOneNinetyTwo{} after 192. We ran these late switches for every request at 64 and 128
 tokens. Switching at 64 tokens \emph{recovers} (is still right for) \recoverSzeroN{} of the
 requests four loops fix on NESTful and \recoverSzeroG{} on GSM8K for seed 0, and between
-\recoverSoneN{} and \recoverStwoG{} for seeds 1 and 2. A router that chooses whom to switch at that
+\recoverSoneN{} and \recoverStwoG{} for seeds 1 and 2; at 128 tokens recovery falls to \recoverLateMin{}--\recoverLateMax{}. A router that chooses whom to switch at that
 point never beats the random mix: its gain ranges from \lateGainSoneN{} to \lateGainSoneG{} across
 seeds and benchmarks, with intervals below zero in four of six cases (pre-registered, replicated).
 Early decisions are timely but uninformed; late decisions are informed but recover only about half

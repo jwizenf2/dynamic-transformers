@@ -49,8 +49,7 @@ Huginn's, to fit memory), with gradients through the last 4 (Huginn) or 8 (retro
 
 We replay the two-loop dialogue of each request against the gold chain, executing calls in order,
 and assign the first applicable category: \emph{format} (a turn's calls cannot be parsed),
-\emph{execution error} (a call fails), \emph{wrong operation} (a call computes a gold intermediate
-quantity's position with a different function), \emph{wrong plan} (the set or order of computed
+\emph{execution error} (a call fails), \emph{wrong operation} (the call at a gold step's position uses a different function), \emph{wrong plan} (the set or order of computed
 quantities departs from the gold chain), \emph{invented value} (an argument is neither a number in
 the question nor an earlier result), \emph{argument order} (the right function and values with
 arguments swapped), \emph{stopped early} (the dialogue ends with a correct prefix), \emph{unfinished}
